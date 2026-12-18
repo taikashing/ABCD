@@ -1,0 +1,4524 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>盛唐長安錄 — 唐朝歷史復古像素角色扮演遊戲</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    border-radius: 0 !important;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #120D0A;
+    color: #1C1C1C;
+    font-family: "Noto Serif TC", "PMingLiU", "DFKai-SB", "BiauKai", "PingFang TC", "Microsoft JhengHei", serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
+  }
+
+  #game-wrapper {
+    position: relative;
+    width: min(98vw, calc(96vh * 16 / 9));
+    aspect-ratio: 16 / 9;
+    background: #1C1C1C;
+    border: 4px solid #4A1810;
+    outline: 3px solid #E6B422;
+    box-shadow: 0 0 0 6px #1C1C1C, 0 18px 48px rgba(0, 0, 0, 0.85);
+    overflow: hidden;
+    font-size: clamp(13px, 1.35vw, 22px);
+  }
+
+  #canvas-stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: #1C1C1C;
+    overflow: hidden;
+  }
+
+  #gameCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    touch-action: none;
+    cursor: pointer;
+  }
+
+  /* === 古風宣紙卷軸與紅木邊框共用樣式 === */
+  .scroll-box {
+    position: relative;
+    background:
+      linear-gradient(180deg, rgba(255, 250, 238, 0.65) 0%, rgba(245, 230, 204, 0.96) 15%, rgba(245, 230, 204, 0.98) 85%, rgba(226, 204, 168, 0.96) 100%),
+      #F5E6CC;
+    color: #1C1C1C;
+    border: 4px solid #4A1810;
+    box-shadow:
+      inset 0 0 0 2px #B8860B,
+      inset 0 0 0 5px #7A1414,
+      inset 0 0 0 7px #E6B422,
+      0 0 0 2px #1C1C1C,
+      0 8px 20px rgba(0, 0, 0, 0.65);
+  }
+
+  /* 四角像素祥雲 / 回紋方格裝飾 */
+  .scroll-box::before,
+  .scroll-box::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: 4px;
+    z-index: 2;
+    background-image:
+      linear-gradient(#E6B422, #E6B422), linear-gradient(#1C1C1C, #1C1C1C),
+      linear-gradient(#E6B422, #E6B422), linear-gradient(#1C1C1C, #1C1C1C),
+      linear-gradient(#E6B422, #E6B422), linear-gradient(#1C1C1C, #1C1C1C),
+      linear-gradient(#E6B422, #E6B422), linear-gradient(#1C1C1C, #1C1C1C);
+    background-repeat: no-repeat;
+    background-size:
+      12px 4px, 4px 12px,
+      12px 4px, 4px 12px,
+      12px 4px, 4px 12px,
+      12px 4px, 4px 12px;
+    background-position:
+      top left, top left,
+      top right, top right,
+      bottom left, bottom left,
+      bottom right, bottom right;
+  }
+
+  .scroll-box::after {
+    inset: 8px;
+    background-size:
+      6px 6px, 6px 6px,
+      6px 6px, 6px 6px,
+      0 0, 0 0, 0 0, 0 0;
+    background-image:
+      linear-gradient(#B22222, #B22222),
+      linear-gradient(#B22222, #B22222),
+      linear-gradient(#B22222, #B22222),
+      linear-gradient(#B22222, #B22222);
+    background-position:
+      top left, top right, bottom left, bottom right;
+  }
+
+  /* === 頂部 HUD 狀態列 === */
+  #hud-top {
+    position: absolute;
+    top: 1.4%;
+    left: 1.2%;
+    right: 1.2%;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1%;
+    pointer-events: none;
+    z-index: 15;
+  }
+
+  .hud-card {
+    pointer-events: auto;
+    background: rgba(245, 230, 204, 0.94);
+    border: 3px solid #4A1810;
+    box-shadow: inset 0 0 0 2px #E6B422, 0 0 0 2px #1C1C1C, 0 4px 10px rgba(0, 0, 0, 0.55);
+    padding: 0.4em 0.65em;
+  }
+
+  #hud-left {
+    display: flex;
+    align-items: center;
+    gap: 0.65em;
+    min-width: 35%;
+  }
+
+  #hud-portrait {
+    width: 3.1em;
+    height: 3.1em;
+    background: #2C211B;
+    border: 2px solid #1C1C1C;
+    outline: 2px solid #E6B422;
+    image-rendering: pixelated;
+    flex-shrink: 0;
+  }
+
+  .hud-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2em;
+    flex: 1;
+    line-height: 1.2;
+  }
+
+  .hud-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5em;
+    font-weight: 900;
+    font-size: 0.95em;
+    color: #7A1414;
+  }
+
+  .hud-badge {
+    background: #B22222;
+    color: #F5E6CC;
+    padding: 0.08em 0.45em;
+    border: 1px solid #1C1C1C;
+    font-size: 0.8em;
+    letter-spacing: 0.04em;
+  }
+
+  .hp-row {
+    display: flex;
+    align-items: center;
+    gap: 0.35em;
+    font-size: 0.82em;
+    font-weight: 700;
+  }
+
+  .hp-bar-outer {
+    flex: 1;
+    height: 0.78em;
+    background: #2E1A18;
+    border: 2px solid #1C1C1C;
+    position: relative;
+  }
+
+  .hp-bar-fill {
+    height: 100%;
+    background: linear-gradient(180deg, #E84141 0%, #B22222 65%, #7A1414 100%);
+    transition: width 0.25s ease;
+  }
+
+  .sub-stats {
+    display: flex;
+    align-items: center;
+    gap: 0.8em;
+    font-size: 0.8em;
+    font-weight: 700;
+    color: #1C1C1C;
+  }
+
+  .sub-stats span strong {
+    color: #7A1414;
+  }
+
+  /* 右上裝備 / 背包欄 */
+  #hud-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.32em;
+  }
+
+  .inv-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 0.6em;
+    font-size: 0.78em;
+    font-weight: 900;
+    color: #4A1810;
+  }
+
+  .inv-slots {
+    display: flex;
+    gap: 0.35em;
+  }
+
+  .inv-slot {
+    position: relative;
+    width: 2.35em;
+    height: 2.35em;
+    background: #3B281E;
+    border: 2px solid #1C1C1C;
+    box-shadow: inset 0 0 0 1px #B8860B;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: default;
+  }
+
+  .inv-slot.collected {
+    background: linear-gradient(180deg, #FFF0BA 0%, #DFB55B 100%);
+    box-shadow: inset 0 0 0 2px #E6B422, 0 0 8px rgba(230, 180, 34, 0.75);
+  }
+
+  .inv-slot.just-got {
+    animation: slotPulse 0.9s ease 2;
+  }
+
+  @keyframes slotPulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 #E6B422; }
+    50% { transform: scale(1.18); box-shadow: 0 0 16px #FF5E3A; }
+  }
+
+  .inv-slot img {
+    width: 1.9em;
+    height: 1.9em;
+    image-rendering: pixelated;
+    opacity: 0.22;
+    filter: grayscale(1) brightness(0.4);
+  }
+
+  .inv-slot.collected img {
+    opacity: 1;
+    filter: none;
+  }
+
+  .inv-slot .slot-tip {
+    display: none;
+    position: absolute;
+    top: 112%;
+    right: 0;
+    white-space: nowrap;
+    background: #1C1C1C;
+    color: #F5E6CC;
+    border: 2px solid #E6B422;
+    padding: 0.25em 0.5em;
+    font-size: 0.75em;
+    z-index: 30;
+  }
+
+  .inv-slot:hover .slot-tip {
+    display: block;
+  }
+
+  .hud-tools {
+    display: flex;
+    gap: 0.35em;
+    pointer-events: auto;
+  }
+
+  .mini-btn {
+    background: #4A1810;
+    color: #F5E6CC;
+    border: 2px solid #1C1C1C;
+    box-shadow: inset 0 0 0 1px #E6B422;
+    padding: 0.16em 0.52em;
+    font-family: inherit;
+    font-size: 0.74em;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .mini-btn:hover {
+    background: #7A1414;
+    color: #FFF4CC;
+    box-shadow: inset 0 0 0 1px #FFF0BA, 0 0 8px rgba(230, 180, 34, 0.75);
+  }
+
+  /* 區域橫幅 */
+  #zone-banner {
+    position: absolute;
+    top: 16%;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 14;
+    padding: 0.35em 1.4em;
+    font-size: 1.15em;
+    font-weight: 900;
+    letter-spacing: 0.16em;
+    color: #7A1414;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    white-space: nowrap;
+  }
+
+  #zone-banner.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* 底部常駐操作提示 */
+  #controls-bar {
+    position: absolute;
+    bottom: 1.1%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(28, 28, 28, 0.88);
+    color: #F5E6CC;
+    border: 2px solid #E6B422;
+    padding: 0.25em 1em;
+    font-size: 0.82em;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    z-index: 15;
+    pointer-events: none;
+  }
+
+  #controls-bar strong {
+    color: #E6B422;
+  }
+
+  /* === 通用遮罩層 === */
+  .overlay-layer {
+    position: absolute;
+    inset: 0;
+    display: none;
+    z-index: 25;
+  }
+
+  .overlay-layer.active {
+    display: flex;
+  }
+
+  /* === 開場劇情卷軸 === */
+  #intro-overlay {
+    background: rgba(18, 13, 10, 0.74);
+    align-items: center;
+    justify-content: center;
+    padding: 3%;
+  }
+
+  .intro-panel {
+    width: 82%;
+    max-width: 960px;
+    padding: 2em 2.4em;
+    text-align: center;
+  }
+
+  .intro-subtitle {
+    display: inline-block;
+    background: #B22222;
+    color: #F5E6CC;
+    border: 2px solid #1C1C1C;
+    box-shadow: inset 0 0 0 1px #E6B422;
+    padding: 0.18em 0.9em;
+    font-size: 0.88em;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    margin-bottom: 0.6em;
+  }
+
+  .intro-title {
+    font-size: 2.3em;
+    font-weight: 900;
+    color: #7A1414;
+    letter-spacing: 0.16em;
+    text-shadow: 2px 2px 0 #E6B422;
+    margin-bottom: 0.55em;
+  }
+
+  .intro-story {
+    text-align: left;
+    background: rgba(255, 250, 238, 0.75);
+    border: 2px solid #B8860B;
+    padding: 0.95em 1.25em;
+    font-size: 1.08em;
+    line-height: 1.75;
+    margin-bottom: 1.15em;
+    color: #1C1C1C;
+    font-weight: 600;
+  }
+
+  .intro-story p + p {
+    margin-top: 0.45em;
+  }
+
+  .intro-keys {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 1.2em;
+    font-size: 0.9em;
+    color: #4A1810;
+    font-weight: 700;
+    margin-bottom: 1.15em;
+  }
+
+  /* 古風按鈕（Hover 金色發光 + ▶ 毛筆選中箭頭） */
+  .tang-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45em;
+    background: linear-gradient(180deg, #B22222 0%, #7A1414 100%);
+    color: #F5E6CC;
+    border: 3px solid #1C1C1C;
+    box-shadow: inset 0 0 0 2px #E6B422, 0 4px 0 #1C1C1C;
+    padding: 0.55em 1.75em;
+    font-family: inherit;
+    font-size: 1.12em;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: transform 0.08s ease, box-shadow 0.12s ease;
+  }
+
+  .tang-btn .arrow {
+    color: #E6B422;
+    display: inline-block;
+    transition: transform 0.12s ease;
+  }
+
+  .tang-btn:hover,
+  .tang-btn.selected {
+    background: linear-gradient(180deg, #D93025 0%, #9E1919 100%);
+    color: #FFF8DC;
+    box-shadow: inset 0 0 0 2px #FFF0A8, 0 0 16px rgba(230, 180, 34, 0.95), 0 4px 0 #1C1C1C;
+  }
+
+  .tang-btn:hover .arrow,
+  .tang-btn.selected .arrow {
+    transform: translateX(3px);
+  }
+
+  /* === 劇情對話框 === */
+  #dialogue-overlay {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0 3% 4.8%;
+    background: rgba(18, 13, 10, 0.28);
+  }
+
+  .dialogue-panel {
+    width: 100%;
+    padding: 1.15em 1.5em 1em;
+    display: flex;
+    gap: 1.2em;
+    align-items: flex-start;
+  }
+
+  .dlg-portrait-wrap {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35em;
+  }
+
+  #dlg-portrait {
+    width: 5.2em;
+    height: 5.2em;
+    background: #2C211B;
+    border: 3px solid #1C1C1C;
+    box-shadow: inset 0 0 0 2px #E6B422;
+    image-rendering: pixelated;
+  }
+
+  .dlg-name-tag {
+    background: #7A1414;
+    color: #F5E6CC;
+    border: 2px solid #1C1C1C;
+    box-shadow: inset 0 0 0 1px #E6B422;
+    padding: 0.12em 0.65em;
+    font-size: 0.88em;
+    font-weight: 900;
+    white-space: nowrap;
+  }
+
+  .dlg-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 6.2em;
+    justify-content: space-between;
+  }
+
+  .dlg-theme-line {
+    font-size: 0.84em;
+    font-weight: 900;
+    color: #B22222;
+    margin-bottom: 0.28em;
+    letter-spacing: 0.06em;
+  }
+
+  #dlg-text {
+    font-size: 1.2em;
+    line-height: 1.58;
+    font-weight: 700;
+    color: #1C1C1C;
+    min-height: 3.1em;
+  }
+
+  .dlg-choices {
+    display: none;
+    flex-direction: column;
+    gap: 0.4em;
+    margin-top: 0.55em;
+  }
+
+  .dlg-choices.active {
+    display: flex;
+  }
+
+  .dlg-choice-btn {
+    text-align: left;
+    background: #EFE0C0;
+    color: #1C1C1C;
+    border: 2px solid #4A1810;
+    padding: 0.42em 0.85em;
+    font-family: inherit;
+    font-size: 1em;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+  }
+
+  .dlg-choice-btn .choice-arrow {
+    opacity: 0;
+    color: #B22222;
+    font-weight: 900;
+  }
+
+  .dlg-choice-btn:hover,
+  .dlg-choice-btn.selected {
+    background: linear-gradient(90deg, #FFEFA8 0%, #F7DC88 100%);
+    border-color: #B8860B;
+    box-shadow: inset 0 0 0 2px #E6B422, 0 0 12px rgba(230, 180, 34, 0.8);
+  }
+
+  .dlg-choice-btn:hover .choice-arrow,
+  .dlg-choice-btn.selected .choice-arrow {
+    opacity: 1;
+  }
+
+  .dlg-footer {
+    text-align: right;
+    font-size: 0.86em;
+    font-weight: 900;
+    color: #7A1414;
+    margin-top: 0.35em;
+    animation: blinkPrompt 1.1s infinite;
+  }
+
+  @keyframes blinkPrompt {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+  }
+
+  /* === 歷史問答戰鬥介面（下半屏卷軸，上半屏露出 2.5x 像素戰鬥舞台） === */
+  #battle-overlay {
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 0 2.2% 4.2%;
+    pointer-events: none;
+  }
+
+  .battle-quiz-panel {
+    pointer-events: auto;
+    width: 100%;
+    padding: 0.95em 1.35em 0.9em;
+  }
+
+  .battle-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8em;
+    border-bottom: 2px solid #B8860B;
+    padding-bottom: 0.35em;
+    margin-bottom: 0.55em;
+  }
+
+  .battle-theme-badge {
+    background: #7A1414;
+    color: #F5E6CC;
+    border: 2px solid #1C1C1C;
+    box-shadow: inset 0 0 0 1px #E6B422;
+    padding: 0.14em 0.7em;
+    font-size: 0.88em;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+  }
+
+  .battle-progress {
+    font-size: 0.92em;
+    font-weight: 900;
+    color: #4A1810;
+  }
+
+  #quiz-question {
+    font-size: 1.24em;
+    line-height: 1.45;
+    font-weight: 900;
+    color: #1C1C1C;
+    margin-bottom: 0.65em;
+  }
+
+  .quiz-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55em 0.85em;
+  }
+
+  .quiz-opt {
+    position: relative;
+    text-align: left;
+    background: linear-gradient(180deg, #FAF0DA 0%, #EFE0C2 100%);
+    color: #1C1C1C;
+    border: 2px solid #4A1810;
+    box-shadow: inset 0 0 0 1px #C9A66B;
+    padding: 0.55em 0.75em;
+    font-family: inherit;
+    font-size: 1.03em;
+    line-height: 1.35;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4em;
+    transition: background 0.1s ease, box-shadow 0.1s ease;
+  }
+
+  .quiz-opt .opt-arrow {
+    color: #B22222;
+    font-weight: 900;
+    opacity: 0;
+    flex-shrink: 0;
+  }
+
+  .quiz-opt .opt-key {
+    background: #4A1810;
+    color: #F5E6CC;
+    padding: 0.02em 0.38em;
+    font-size: 0.85em;
+    border: 1px solid #1C1C1C;
+    flex-shrink: 0;
+    margin-top: 0.06em;
+  }
+
+  .quiz-opt:hover:not(.locked),
+  .quiz-opt.selected:not(.locked) {
+    background: linear-gradient(180deg, #FFF5C8 0%, #F4D57A 100%);
+    border-color: #B8860B;
+    box-shadow: inset 0 0 0 2px #E6B422, 0 0 14px rgba(230, 180, 34, 0.9);
+  }
+
+  .quiz-opt:hover:not(.locked) .opt-arrow,
+  .quiz-opt.selected:not(.locked) .opt-arrow {
+    opacity: 1;
+  }
+
+  .quiz-opt.correct {
+    background: linear-gradient(180deg, #D5F5D8 0%, #98DC9E 100%) !important;
+    border-color: #2E6B34 !important;
+    box-shadow: inset 0 0 0 2px #4F7942, 0 0 12px rgba(79, 121, 66, 0.85) !important;
+  }
+
+  .quiz-opt.wrong {
+    background: linear-gradient(180deg, #FAD4D4 0%, #F09898 100%) !important;
+    border-color: #7A1414 !important;
+    box-shadow: inset 0 0 0 2px #B22222, 0 0 12px rgba(178, 34, 34, 0.85) !important;
+  }
+
+  #quiz-feedback {
+    display: none;
+    margin-top: 0.6em;
+    padding: 0.55em 0.85em;
+    border: 2px solid #1C1C1C;
+    font-size: 0.96em;
+    line-height: 1.45;
+    font-weight: 700;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1em;
+  }
+
+  #quiz-feedback.show {
+    display: flex;
+  }
+
+  #quiz-feedback.fb-ok {
+    background: #E4F5E0;
+    border-color: #4F7942;
+    color: #1D3D19;
+  }
+
+  #quiz-feedback.fb-bad {
+    background: #FCE2DF;
+    border-color: #B22222;
+    color: #5C0F0F;
+  }
+
+  .fb-next-btn {
+    flex-shrink: 0;
+    background: #7A1414;
+    color: #F5E6CC;
+    border: 2px solid #1C1C1C;
+    box-shadow: inset 0 0 0 1px #E6B422;
+    padding: 0.34em 0.9em;
+    font-family: inherit;
+    font-size: 0.94em;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .fb-next-btn:hover {
+    background: #B22222;
+    box-shadow: inset 0 0 0 1px #FFF0A8, 0 0 10px rgba(230, 180, 34, 0.85);
+  }
+
+  /* === 擊敗獎勵彈窗 === */
+  #reward-overlay,
+  #ending-overlay {
+    background: rgba(18, 13, 10, 0.72);
+    align-items: center;
+    justify-content: center;
+    padding: 3%;
+  }
+
+  .reward-panel {
+    width: 68%;
+    max-width: 780px;
+    padding: 1.6em 2em;
+    text-align: center;
+  }
+
+  .reward-heading {
+    font-size: 1.75em;
+    font-weight: 900;
+    color: #7A1414;
+    letter-spacing: 0.12em;
+    text-shadow: 2px 2px 0 #E6B422;
+    margin-bottom: 0.45em;
+  }
+
+  .reward-relic-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 1em;
+    background: linear-gradient(180deg, #FFF4C8 0%, #EBD08A 100%);
+    border: 3px solid #4A1810;
+    box-shadow: inset 0 0 0 2px #E6B422, 0 0 18px rgba(230, 180, 34, 0.65);
+    padding: 0.75em 1.4em;
+    margin: 0.6em 0 0.9em;
+  }
+
+  #reward-relic-img {
+    width: 3.4em;
+    height: 3.4em;
+    image-rendering: pixelated;
+  }
+
+  .reward-relic-meta {
+    text-align: left;
+  }
+
+  .reward-relic-name {
+    font-size: 1.32em;
+    font-weight: 900;
+    color: #7A1414;
+  }
+
+  .reward-relic-desc {
+    font-size: 0.9em;
+    font-weight: 700;
+    color: #3D2719;
+  }
+
+  .reward-gains {
+    display: flex;
+    justify-content: center;
+    gap: 1.2em;
+    flex-wrap: wrap;
+    font-size: 1.05em;
+    font-weight: 900;
+    color: #1C1C1C;
+    margin-bottom: 1.1em;
+  }
+
+  .reward-gains span {
+    background: #EFE0C0;
+    border: 2px solid #B8860B;
+    padding: 0.25em 0.75em;
+  }
+
+  /* === 通關結局畫面 === */
+  .ending-panel {
+    width: 82%;
+    max-width: 960px;
+    padding: 1.65em 2.2em;
+    text-align: center;
+  }
+
+  .ending-title {
+    font-size: 2.05em;
+    font-weight: 900;
+    color: #7A1414;
+    letter-spacing: 0.14em;
+    text-shadow: 2px 2px 0 #E6B422;
+    margin-bottom: 0.4em;
+  }
+
+  .ending-story {
+    background: rgba(255, 250, 238, 0.78);
+    border: 2px solid #B8860B;
+    padding: 0.75em 1.15em;
+    font-size: 1.02em;
+    line-height: 1.65;
+    font-weight: 700;
+    margin-bottom: 0.9em;
+  }
+
+  .ending-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.7em;
+    margin-bottom: 0.95em;
+  }
+
+  .ending-stat {
+    background: #EFE0C0;
+    border: 2px solid #4A1810;
+    box-shadow: inset 0 0 0 1px #E6B422;
+    padding: 0.55em 0.4em;
+  }
+
+  .ending-stat-label {
+    font-size: 0.8em;
+    font-weight: 800;
+    color: #5F402A;
+  }
+
+  .ending-stat-val {
+    font-size: 1.22em;
+    font-weight: 900;
+    color: #7A1414;
+    margin-top: 0.15em;
+  }
+
+  .ending-relics {
+    display: flex;
+    justify-content: center;
+    gap: 0.85em;
+    margin-bottom: 1.05em;
+    flex-wrap: wrap;
+  }
+
+  .ending-relic-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    background: #FFF2C6;
+    border: 2px solid #B8860B;
+    padding: 0.25em 0.6em;
+    font-size: 0.88em;
+    font-weight: 900;
+    color: #4A1810;
+  }
+
+  .ending-relic-chip img {
+    width: 1.6em;
+    height: 1.6em;
+    image-rendering: pixelated;
+  }
+
+  .shake-ui {
+    animation: uiShake 0.28s linear;
+  }
+
+  @keyframes uiShake {
+    0% { transform: translate(0, 0); }
+    20% { transform: translate(-5px, 3px); }
+    40% { transform: translate(5px, -3px); }
+    60% { transform: translate(-4px, -2px); }
+    80% { transform: translate(3px, 2px); }
+    100% { transform: translate(0, 0); }
+  }
+
+  /* === 手機／平板觸控操作盤（預設在電腦隱藏，於觸控裝置或直向螢幕自動啟用） === */
+  #touch-controls {
+    display: none;
+    pointer-events: none;
+    z-index: 16;
+  }
+
+  .dpad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 52px);
+    grid-template-rows: repeat(3, 52px);
+    gap: 5px;
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  .dpad-btn {
+    background: linear-gradient(180deg, #5C2519 0%, #3A140D 100%);
+    color: #F5E6CC;
+    border: 3px solid #1C1C1C;
+    box-shadow: inset 0 0 0 2px #B8860B, 0 3px 0 #1C1C1C;
+    font-family: inherit;
+    font-size: 22px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .dpad-btn.active,
+  .dpad-btn:active {
+    background: linear-gradient(180deg, #B22222 0%, #7A1414 100%);
+    color: #FFF4B8;
+    box-shadow: inset 0 0 0 2px #E6B422, 0 0 10px rgba(230, 180, 34, 0.85);
+    transform: translateY(1px);
+  }
+
+  .dpad-center {
+    background: #2C1812;
+    border: 2px solid #4A1810;
+    box-shadow: inset 0 0 0 1px #7A1414;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #E6B422;
+    font-size: 13px;
+    font-weight: 900;
+  }
+
+  .touch-right-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    pointer-events: auto;
+  }
+
+  #btn-action {
+    min-width: 118px;
+    min-height: 76px;
+    padding: 10px 16px;
+    background: linear-gradient(180deg, #B22222 0%, #7A1414 100%);
+    color: #F5E6CC;
+    border: 3px solid #1C1C1C;
+    box-shadow: inset 0 0 0 2px #E6B422, 0 4px 0 #1C1C1C;
+    font-family: inherit;
+    font-size: 18px;
+    font-weight: 900;
+    line-height: 1.3;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  #btn-action.ready {
+    background: linear-gradient(180deg, #D93829 0%, #961616 100%);
+    color: #FFF7D1;
+    box-shadow: inset 0 0 0 2px #FFF0A8, 0 0 18px rgba(230, 180, 34, 0.95), 0 4px 0 #1C1C1C;
+    animation: actionGlow 1s infinite;
+  }
+
+  @keyframes actionGlow {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.04); }
+  }
+
+  .touch-tip {
+    font-size: 12px;
+    font-weight: 700;
+    color: #F5E6CC;
+    text-align: center;
+    opacity: 0.92;
+  }
+
+  #quest-guide {
+    display: none;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 8px;
+    background: rgba(245, 230, 204, 0.92);
+    border-top: 2px solid #B8860B;
+    border-bottom: 2px solid #4A1810;
+  }
+
+  .quest-chip {
+    font-size: 12px;
+    font-weight: 800;
+    padding: 2px 7px;
+    background: #EFE0C0;
+    color: #4A1810;
+    border: 1px solid #4A1810;
+  }
+
+  .quest-chip.done {
+    background: #D5F5D8;
+    color: #1F4E26;
+    border-color: #4F7942;
+  }
+
+  /* 觸控平板／觸控電腦於橫向探索時浮動顯示虛擬按鍵 */
+  body.has-touch.state-explore #touch-controls {
+    display: flex;
+    position: absolute;
+    left: 2%;
+    right: 2%;
+    bottom: 8.5%;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  body.has-touch.state-explore .dpad-grid {
+    opacity: 0.86;
+  }
+
+  body.has-touch.state-explore #btn-action {
+    opacity: 0.92;
+  }
+
+  /* === 橫向手機小螢幕適配 === */
+  @media (max-width: 960px) and (max-height: 520px) and (orientation: landscape) {
+    #game-wrapper {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      aspect-ratio: auto;
+      border-width: 2px;
+      outline-width: 2px;
+      font-size: clamp(11px, 2.4vh, 15px);
+    }
+
+    #controls-bar {
+      display: none;
+    }
+
+    body.state-explore #touch-controls {
+      display: flex;
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 10px;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+
+    .dpad-grid {
+      grid-template-columns: repeat(3, 42px);
+      grid-template-rows: repeat(3, 42px);
+      gap: 4px;
+    }
+
+    .dpad-btn {
+      font-size: 18px;
+    }
+
+    #btn-action {
+      min-width: 96px;
+      min-height: 60px;
+      font-size: 15px;
+      padding: 6px 10px;
+    }
+
+    .touch-tip {
+      display: none;
+    }
+
+    .overlay-layer {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .intro-panel,
+    .reward-panel,
+    .ending-panel {
+      width: 94%;
+      padding: 1em 1.3em;
+      max-height: 94dvh;
+      overflow-y: auto;
+    }
+
+    #battle-overlay {
+      padding: 0 1.5% 1.5%;
+    }
+
+    .battle-quiz-panel {
+      padding: 0.65em 0.9em;
+      max-height: 56dvh;
+      overflow-y: auto;
+    }
+  }
+
+  /* === 直向電話（手機直握掌機模式）全面適配 === */
+  @media (max-aspect-ratio: 11/10) {
+    #game-wrapper {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      aspect-ratio: auto;
+      border: 2px solid #4A1810;
+      outline: none;
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      font-size: clamp(13px, 3.6vw, 17px);
+      background: #23140E;
+    }
+
+    #hud-top {
+      position: relative;
+      top: 0;
+      left: 0;
+      right: 0;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 6px 5px;
+      background: #2A150E;
+      border-bottom: 2px solid #E6B422;
+      flex-shrink: 0;
+      pointer-events: auto;
+    }
+
+    #hud-left {
+      width: 100%;
+      min-width: 0;
+      padding: 6px 8px;
+    }
+
+    #hud-portrait {
+      width: 2.6em;
+      height: 2.6em;
+    }
+
+    #hud-right {
+      width: 100%;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    #hud-right .hud-card {
+      flex: 1;
+      padding: 4px 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .inv-header {
+      width: auto;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1px;
+      font-size: 0.72em;
+    }
+
+    .inv-slot {
+      width: 1.95em;
+      height: 1.95em;
+    }
+
+    .inv-slot img {
+      width: 1.55em;
+      height: 1.55em;
+    }
+
+    .hud-tools {
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .mini-btn {
+      font-size: 0.72em;
+      padding: 4px 7px;
+      white-space: nowrap;
+    }
+
+    #canvas-stage {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      flex-shrink: 0;
+      border-bottom: 3px solid #E6B422;
+    }
+
+    #zone-banner {
+      top: 8px;
+      font-size: 0.9em;
+      padding: 0.24em 0.9em;
+    }
+
+    #controls-bar {
+      display: none;
+    }
+
+    /* 直向手機專屬下方觸控操作盤 */
+    body.state-explore #touch-controls {
+      display: flex;
+      position: relative;
+      left: auto;
+      right: auto;
+      bottom: auto;
+      flex: 1 1 auto;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: stretch;
+      background:
+        linear-gradient(180deg, #331911 0%, #23110B 100%);
+      pointer-events: auto;
+      overflow-y: auto;
+    }
+
+    #quest-guide {
+      display: flex;
+    }
+
+    .touch-pad-row {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 10px 12px 14px;
+      gap: 10px;
+    }
+
+    .dpad-grid {
+      grid-template-columns: repeat(3, 54px);
+      grid-template-rows: repeat(3, 54px);
+      gap: 6px;
+      opacity: 1 !important;
+    }
+
+    #btn-action {
+      min-width: 122px;
+      min-height: 84px;
+      font-size: 18px;
+      opacity: 1 !important;
+    }
+
+    /* 直向手機：對話框與問答戰鬥面板置於畫面下半部，不遮住上方對決舞台 */
+    #dialogue-overlay.active,
+    #battle-overlay.active {
+      position: relative;
+      inset: auto;
+      flex: 1 1 auto;
+      background: #23110B;
+      padding: 8px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      align-items: stretch;
+      justify-content: flex-start;
+      pointer-events: auto;
+    }
+
+    .dialogue-panel {
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 14px;
+    }
+
+    .dlg-portrait-wrap {
+      flex-direction: row;
+      gap: 10px;
+    }
+
+    #dlg-portrait {
+      width: 3.4em;
+      height: 3.4em;
+    }
+
+    .dlg-content {
+      min-height: 0;
+    }
+
+    #dlg-text {
+      font-size: 1.05em;
+      min-height: 0;
+    }
+
+    .battle-quiz-panel {
+      padding: 10px 12px 14px;
+    }
+
+    .battle-header {
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    #quiz-question {
+      font-size: 1.06em;
+      line-height: 1.48;
+      margin-bottom: 10px;
+    }
+
+    .quiz-options {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .quiz-opt {
+      padding: 10px 12px;
+      font-size: 1em;
+      min-height: 46px;
+    }
+
+    #quiz-feedback {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      font-size: 0.94em;
+    }
+
+    .fb-next-btn {
+      width: 100%;
+      padding: 10px;
+      font-size: 1em;
+    }
+
+    /* 直向手機：開場、獎勵、結局卷軸全屏置中可捲動 */
+    #intro-overlay.active,
+    #reward-overlay.active,
+    #ending-overlay.active {
+      padding: 12px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      align-items: flex-start;
+    }
+
+    .intro-panel,
+    .reward-panel,
+    .ending-panel {
+      width: 100%;
+      margin: auto 0;
+      padding: 18px 16px;
+    }
+
+    .intro-title {
+      font-size: 1.85em;
+    }
+
+    .intro-story {
+      font-size: 0.96em;
+      padding: 10px 12px;
+    }
+
+    .intro-keys {
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.86em;
+    }
+
+    .ending-title {
+      font-size: 1.55em;
+    }
+
+    .ending-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .tang-btn {
+      width: 100%;
+      padding: 12px 16px;
+      font-size: 1.05em;
+    }
+  }
+</style>
+</head>
+<body class="state-intro">
+<div id="game-wrapper">
+  <!-- 頂部狀態列 -->
+  <div id="hud-top">
+    <div id="hud-left" class="hud-card">
+      <img id="hud-portrait" alt="玩家頭像">
+      <div class="hud-stats">
+        <div class="hud-title-row">
+          <span id="hud-title">稱號：長安學子</span>
+          <span id="hud-progress" class="hud-badge">考驗 0 / 5</span>
+        </div>
+        <div class="hp-row">
+          <span>體力</span>
+          <div class="hp-bar-outer"><div id="hp-bar-fill" class="hp-bar-fill" style="width:100%"></div></div>
+          <span id="hp-text">100/100</span>
+        </div>
+        <div class="sub-stats">
+          <span>經驗：<strong id="hud-exp">0</strong></span>
+          <span>銅錢：<strong id="hud-coins">0</strong></span>
+          <span>時間：<strong id="hud-time">00:00</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <div id="hud-right">
+      <div class="hud-card">
+        <div class="inv-header">
+          <span>盛唐信物背包</span>
+          <span id="inv-count">0 / 5</span>
+        </div>
+        <div id="inv-slots" class="inv-slots"></div>
+      </div>
+      <div class="hud-tools">
+        <button id="btn-sfx" class="mini-btn" type="button">音效：開</button>
+        <button id="btn-bgm" class="mini-btn" type="button">古樂：關</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 畫布舞台 -->
+  <div id="canvas-stage">
+    <canvas id="gameCanvas" width="640" height="360"></canvas>
+    <!-- 區域提示橫幅 -->
+    <div id="zone-banner" class="scroll-box">【南區・朱雀大街與西市】</div>
+  </div>
+
+  <!-- 手機／平板觸控操作盤 -->
+  <div id="touch-controls">
+    <div id="quest-guide"></div>
+    <div class="touch-pad-row">
+      <div class="dpad-grid" id="dpad-grid" oncontextmenu="return false">
+        <div></div>
+        <button class="dpad-btn" data-dir="up" type="button" aria-label="向上移動">▲</button>
+        <div></div>
+        <button class="dpad-btn" data-dir="left" type="button" aria-label="向左移動">◀</button>
+        <div class="dpad-center">走</div>
+        <button class="dpad-btn" data-dir="right" type="button" aria-label="向右移動">▶</button>
+        <div></div>
+        <button class="dpad-btn" data-dir="down" type="button" aria-label="向下移動">▼</button>
+        <div></div>
+      </div>
+      <div class="touch-right-box">
+        <button id="btn-action" type="button">對話／互動</button>
+        <div class="touch-tip">也可直接點擊地圖行走與對話</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部常駐操作提示（電腦端） -->
+  <div id="controls-bar">
+    <strong>移動：</strong>方向鍵／點擊地圖　｜　<strong>對話與確認：</strong>空白鍵／點擊人物　｜　<strong>答題：</strong>點擊選項或按數字鍵一至四
+  </div>
+
+  <!-- 開場劇情卷軸 -->
+  <div id="intro-overlay" class="overlay-layer active">
+    <div class="scroll-box intro-panel">
+      <div class="intro-subtitle">唐朝歷史復古像素角色扮演遊戲</div>
+      <h1 class="intro-title">盛唐長安錄</h1>
+      <div class="intro-story">
+        <p>天寶十四載，漁陽鼙鼓動地來，<strong>安史之亂</strong>一觸即發，繁華的長安城危在旦夕！</p>
+        <p>身為長安求學的唐朝書生／小將，你須自<strong>朱雀大街</strong>北上，途經<strong>大雁塔廣場</strong>與<strong>大明宮含元殿</strong>，通過各位盛唐名人的歷史考驗。</p>
+        <p>集齊失落的<strong>「盛唐信物」</strong>，以史為劍擊潰叛軍首領<strong>安祿山</strong>，守護大唐盛世江山！</p>
+      </div>
+      <div class="intro-keys">
+        <span>【電腦操作】鍵盤方向鍵移動・空白鍵對話・滑鼠或數字鍵答題</span>
+        <span>【電話操作】虛擬十字鍵或點擊地圖移動・點擊「對話」及選項作答</span>
+      </div>
+      <button id="btn-start" class="tang-btn selected" type="button">
+        <span class="arrow">▶</span> 踏入長安（開始遊戲）
+      </button>
+    </div>
+  </div>
+
+  <!-- 劇情對話框 -->
+  <div id="dialogue-overlay" class="overlay-layer">
+    <div id="dialogue-panel" class="scroll-box dialogue-panel">
+      <div class="dlg-portrait-wrap">
+        <img id="dlg-portrait" alt="人物頭像">
+        <div id="dlg-name" class="dlg-name-tag">人物</div>
+      </div>
+      <div class="dlg-content">
+        <div>
+          <div id="dlg-theme" class="dlg-theme-line">【考驗主題】</div>
+          <div id="dlg-text"></div>
+          <div id="dlg-choices" class="dlg-choices"></div>
+        </div>
+        <div id="dlg-footer" class="dlg-footer">▶ 點擊對話框或按空白鍵繼續</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 問答戰鬥面板 -->
+  <div id="battle-overlay" class="overlay-layer">
+    <div id="battle-panel" class="scroll-box battle-quiz-panel">
+      <div class="battle-header">
+        <span id="battle-theme" class="battle-theme-badge">考驗主題</span>
+        <span id="battle-progress" class="battle-progress">第 1 / 3 題</span>
+      </div>
+      <div id="quiz-question">題目載入中…</div>
+      <div id="quiz-options" class="quiz-options"></div>
+      <div id="quiz-feedback">
+        <span id="fb-text"></span>
+        <button id="btn-fb-next" class="fb-next-btn" type="button">▶ 繼續</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 擊敗獎勵彈窗 -->
+  <div id="reward-overlay" class="overlay-layer">
+    <div class="scroll-box reward-panel">
+      <div id="reward-heading" class="reward-heading">考驗通過！獲得盛唐信物</div>
+      <div class="reward-relic-box">
+        <img id="reward-relic-img" alt="信物圖示">
+        <div class="reward-relic-meta">
+          <div id="reward-relic-name" class="reward-relic-name">傳國玉璽</div>
+          <div id="reward-relic-desc" class="reward-relic-desc">已存入裝備／背包欄</div>
+        </div>
+      </div>
+      <div id="reward-gains" class="reward-gains"></div>
+      <button id="btn-reward-ok" class="tang-btn selected" type="button">
+        <span class="arrow">▶</span> 收下信物
+      </button>
+    </div>
+  </div>
+
+  <!-- 通關結局畫面 -->
+  <div id="ending-overlay" class="overlay-layer">
+    <div class="scroll-box ending-panel">
+      <div class="intro-subtitle">大唐江山重歸太平</div>
+      <h2 class="ending-title">盛唐守護者・通關結局</h2>
+      <div class="ending-story">
+        你憑藉淵博的唐史學識，通過魏徵、玄奘法師、楊貴妃與唐太宗的層層考驗，更於含元殿御道前力挫叛軍首領安祿山！<br>
+        長安燈火重明，絲路商隊絡繹不絕，朝廷嘉獎你的功勳，冊封你為盛唐柱石，名留青史！
+      </div>
+      <div class="ending-grid">
+        <div class="ending-stat">
+          <div class="ending-stat-label">總得分</div>
+          <div id="end-score" class="ending-stat-val">0</div>
+        </div>
+        <div class="ending-stat">
+          <div class="ending-stat-label">獲得稱號</div>
+          <div id="end-title" class="ending-stat-val">護國狀元</div>
+        </div>
+        <div class="ending-stat">
+          <div class="ending-stat-label">答對率</div>
+          <div id="end-acc" class="ending-stat-val">100%</div>
+        </div>
+        <div class="ending-stat">
+          <div class="ending-stat-label">遊玩時間</div>
+          <div id="end-time" class="ending-stat-val">00:00</div>
+        </div>
+      </div>
+      <div id="ending-relics" class="ending-relics"></div>
+      <button id="btn-restart" class="tang-btn selected" type="button">
+        <span class="arrow">▶</span> 重新挑戰
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================================
+ * 【教師獨立題庫區 QUESTION_BANK】
+ * ----------------------------------------------------------------------------
+ * 老師可直接在此陣列中新增、刪除或修改課堂考題：
+ * - npcId     : 對應 NPC 編號（weizheng / xuanzang / yangguifei / lishimin / anlushan）
+ * - theme     : 該 NPC 的考驗主題名稱
+ * - questions : 題目陣列，每題包含：
+ *     q           : 題目文字
+ *     options     : 四個選項陣列 [A, B, C, D]
+ *     answer      : 正確選項索引（0 = A, 1 = B, 2 = C, 3 = D）
+ *     explanation : 答題後顯示的「史實解析」短句
+ * ============================================================================ */
+const QUESTION_BANK = [
+  {
+    npcId: "weizheng",
+    theme: "科舉制度",
+    questions: [
+      {
+        q: "唐代科舉常科考試中，哪兩科最受士人重視，其中又以考詩賦與時務策的一科最難考取、地位最高？",
+        options: [
+          "秀才科與明法科",
+          "明經科與進士科",
+          "孝廉科與茂才科",
+          "制舉科與武舉科"
+        ],
+        answer: 1,
+        explanation: "唐代常科以明經、進士兩科最受重視，時人稱「三十老明經，五十少進士」，進士科最受尊崇。"
+      },
+      {
+        q: "唐代考生通過禮部主持的省試及第後，還須通過哪一個部門的銓選考核（試「身、言、書、判」），方能正式獲授官職？",
+        options: [
+          "禮部",
+          "戶部",
+          "吏部",
+          "兵部"
+        ],
+        answer: 2,
+        explanation: "唐代禮部主掌科舉考試，及第後須再經吏部「釋褐試／銓選」考核身、言、書、判，方可授官。"
+      },
+      {
+        q: "唐代大力推行科舉制度，對當時的政治與社會帶來了甚麼重要影響？",
+        options: [
+          "徹底廢除了三省六部制",
+          "鞏固了魏晉以來的世族門閥特權",
+          "打破世族壟斷仕途，促進社會流動並擴大統治基礎",
+          "規定只有皇室宗親方能參加考試"
+        ],
+        answer: 2,
+        explanation: "科舉以才學取士，削弱世族門閥對仕途的壟斷，使寒門才俊得以入仕，擴大了唐朝統治基礎。"
+      }
+    ]
+  },
+  {
+    npcId: "xuanzang",
+    theme: "絲綢之路",
+    questions: [
+      {
+        q: "貞觀年間，玄奘法師歷盡艱辛沿絲綢之路西行，前往哪一個地區研習佛法並取回大量梵文佛經？",
+        options: [
+          "波斯（今伊朗）",
+          "天竺（今印度半島）",
+          "大食（今阿拉伯半島）",
+          "拂菻（今東羅馬帝國）"
+        ],
+        answer: 1,
+        explanation: "玄奘西行赴天竺（古印度）那爛陀寺留學講經，歷時十餘載後帶回大批佛經回長安翻譯。"
+      },
+      {
+        q: "玄奘歸國後在長安主持譯經，並口述西行見聞，由弟子辯機撰寫成哪一部研究西域與南亞史地的重要名著？",
+        options: [
+          "《大唐西域記》",
+          "《佛國記》",
+          "《馬可波羅遊記》",
+          "《貞觀政要》"
+        ],
+        answer: 0,
+        explanation: "《大唐西域記》詳實記錄玄奘親歷及聽聞的百餘西域與印度諸國風土，是珍貴的中外交通史料。"
+      },
+      {
+        q: "唐代陸上與海上絲綢之路空前繁榮，政府在廣州等沿海港口設立甚麼機構，專門管理外貿船隻與徵收關稅？",
+        options: [
+          "安西都護府",
+          "市舶司（市舶使）",
+          "榷場",
+          "十三行"
+        ],
+        answer: 1,
+        explanation: "唐代於廣州設市舶使（市舶司前身），專司管理番商船隻、徵收舶稅與外貿事務。"
+      }
+    ]
+  },
+  {
+    npcId: "yangguifei",
+    theme: "開元盛世",
+    questions: [
+      {
+        q: "唐玄宗在位前期勵精圖治，先後任用哪兩位賢相輔政，史稱「前姚後宋」，共同開創了開元盛世？",
+        options: [
+          "房玄齡、杜如晦",
+          "姚崇、宋璟",
+          "魏徵、長孫無忌",
+          "李林甫、楊國忠"
+        ],
+        answer: 1,
+        explanation: "「房謀杜斷」為貞觀名相；唐玄宗開元前期任用姚崇、宋璟為相，革除弊政，史稱「前姚後宋」。"
+      },
+      {
+        q: "杜甫《憶昔》寫道：「憶昔開元全盛日，小邑猶藏萬家室。稻米流脂粟米白，公私倉廩俱豐富。」這反映了開元時期哪一方面盛況？",
+        options: [
+          "邊疆軍事擴張連年不斷",
+          "人口殷實、農業豐收與國家財政充裕",
+          "藩鎮割據局面已經形成",
+          "均田制與租庸調制徹底崩潰"
+        ],
+        answer: 1,
+        explanation: "詩句生動描繪開元盛世人口繁盛、糧食豐收、物價低廉與官私倉廩充實的經濟繁榮景象。"
+      },
+      {
+        q: "唐玄宗統治後期（天寶年間）政風由盛轉衰，下列哪一項屬於玄宗後期的施政失誤？",
+        options: [
+          "廢除科舉，恢復九品中正制",
+          "怠於政事，寵信「口蜜腹劍」的李林甫與楊國忠等奸相",
+          "遷都江南，放棄關中防務",
+          "下令關閉絲綢之路與長安西市"
+        ],
+        answer: 1,
+        explanation: "天寶年間玄宗耽於逸樂，先後重用專權奸相李林甫與楊國忠，導致朝政腐敗、埋下動亂禍根。"
+      }
+    ]
+  },
+  {
+    npcId: "lishimin",
+    theme: "貞觀之治",
+    questions: [
+      {
+        q: "唐太宗完善中央官制，推行「三省六部制」。其中負責草擬政令、審核政令、執行政令的三省依序為何？",
+        options: [
+          "尚書省 → 中書省 → 門下省",
+          "中書省 → 門下省 → 尚書省",
+          "門下省 → 尚書省 → 中書省",
+          "中書省 → 尚書省 → 門下省"
+        ],
+        answer: 1,
+        explanation: "唐代中書省草擬詔令，門下省封駁審核，尚書省統領六部執行，彼此分工制衡、提高效率。"
+      },
+      {
+        q: "唐太宗虛心納諫，曾因某位敢諫名臣逝世而感嘆：「以銅為鏡，可以正衣冠；以人為鏡，可以明得失。」這位大臣是誰？",
+        options: [
+          "魏徵",
+          "李靖",
+          "尉遲敬德",
+          "褚遂良"
+        ],
+        answer: 0,
+        explanation: "魏徵犯顏直諫二百餘事，唐太宗虛懷採納，視之為「人鏡」，成為貞觀之治君明臣賢的典範。"
+      },
+      {
+        q: "貞觀年間，唐朝擊敗東突厥並採取開明懷柔的民族政策，西北各族君長因此共同尊奉唐太宗為甚麼稱號？",
+        options: [
+          "成吉思汗",
+          "天可汗",
+          "單于",
+          "贊普"
+        ],
+        answer: 1,
+        explanation: "唐太宗以「愛之如一」的開明政策安撫各族，公元 630 年獲西北各族共同尊稱為「天可汗」。"
+      }
+    ]
+  },
+  {
+    npcId: "anlushan",
+    theme: "安史之亂",
+    questions: [
+      {
+        q: "天寶年間唐玄宗於邊疆廣設節度使，安祿山一人便兼領哪三個兵鎮，掌握全國近四成邊軍而釀成「外重內輕」之局？",
+        options: [
+          "平盧、范陽、河東",
+          "朔方、隴右、河西",
+          "劍南、嶺南、安西",
+          "淮南、江南、河東"
+        ],
+        answer: 0,
+        explanation: "安祿山兼任平盧、范陽、河東三鎮節度使，擁兵逾十八萬，邊防精兵盡歸其手，終致反叛。"
+      },
+      {
+        q: "公元 755 年（天寶十四載），安祿山聯同部將史思明於范陽起兵叛唐，當時以甚麼名義作為起兵藉口？",
+        options: [
+          "尊王攘夷",
+          "討伐奸相楊國忠",
+          "恢復隋朝江山",
+          "廢除兩稅法"
+        ],
+        answer: 1,
+        explanation: "安祿山與宰相楊國忠素有嫌隙，遂以「憂國之危，奉密詔討伐楊國忠」為名於范陽發動叛亂。"
+      },
+      {
+        q: "安史之亂歷時八年（755－763年），最終在唐朝哪幾位中興名將率軍奮戰並借回紇兵助戰下，才得以平定？",
+        options: [
+          "李靖、徐世勣",
+          "郭子儀、李光弼",
+          "衛青、霍去病",
+          "哥舒翰、高仙芝"
+        ],
+        answer: 1,
+        explanation: "朔方軍名將郭子儀、李光弼力挽狂瀾，收復長安與洛陽，歷經八年苦戰終平定安史之亂。"
+      },
+      {
+        q: "安史之亂雖被平定，卻是唐朝由盛轉衰的重大轉捩點。下列哪一項是安史之亂造成的深遠影響？",
+        options: [
+          "中央集權空前強化，邊疆節度使被全面廢除",
+          "北方經濟遭受嚴重破壞，經濟重心進一步南移，並形成藩鎮割據局面",
+          "府兵制與均田制得以重新全面推行",
+          "唐朝勢力大幅擴張至西亞與歐洲"
+        ],
+        answer: 1,
+        explanation: "安史之亂重創北方經濟與戶口，促使經濟重心南移，唐廷姑息安史降將更埋下藩鎮割據之禍。"
+      }
+    ]
+  }
+];
+
+/* ============================================================================
+ * 全局配色盤（盛唐宮廷與市井風格 16-bit Pixel Art Palette）
+ * ============================================================================ */
+const PAL = {
+  vermilion: "#B22222",
+  vermilionDark: "#7A1414",
+  gold: "#E6B422",
+  goldShadow: "#B8860B",
+  stoneLight: "#5F6A6A",
+  stoneDark: "#424949",
+  xuanPaper: "#F5E6CC",
+  ink: "#1C1C1C",
+  willow: "#4F7942",
+  willowDark: "#35542C",
+  willowLight: "#6F9E5D",
+  lanternGlow: "#FF5E3A",
+  pondBlue: "#2E86AB",
+  pondDark: "#1E607D",
+  whiteJade: "#EAECEE",
+  whiteJadeShadow: "#C5CCD0",
+  wood: "#6B3E26",
+  woodDark: "#462514",
+  woodLight: "#8E5738",
+  archShadow: "rgba(16, 28, 56, 0.36)"
+};
+
+const TITLES = [
+  "長安學子",
+  "太學貢生",
+  "新科進士",
+  "翰林學士",
+  "紫金諫議大夫",
+  "護國狀元・盛唐柱石"
+];
+
+/* ============================================================================
+ * 內建 Web Audio API 8-bit 復古音效引擎（無需外部音檔）
+ * ============================================================================ */
+const SoundFX = (() => {
+  let ctx = null;
+  let sfxEnabled = true;
+  let bgmEnabled = false;
+  let bgmTimer = null;
+  let bgmStep = 0;
+
+  // 盛唐五聲音階（宮商角徵羽：C4 D4 E4 G4 A4 C5 D5 E5）
+  const BGM_MELODY = [
+    261.63, 329.63, 392.00, 440.00, 392.00, 329.63, 293.66, 329.63,
+    392.00, 440.00, 523.25, 440.00, 392.00, 329.63, 293.66, 261.63
+  ];
+
+  function ensure() {
+    try {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) ctx = new AC();
+      }
+      if (ctx && ctx.state === "suspended") {
+        ctx.resume();
+      }
+    } catch (e) {}
+    return ctx;
+  }
+
+  function tone(freq, dur, type, vol, delay, endFreq) {
+    if (!sfxEnabled) return;
+    const ac = ensure();
+    if (!ac) return;
+    try {
+      const now = ac.currentTime + (delay || 0);
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type || "square";
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), now + dur);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol || 0.08, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    } catch (e) {}
+  }
+
+  function noiseBurst(dur, vol, delay, highpass) {
+    if (!sfxEnabled) return;
+    const ac = ensure();
+    if (!ac) return;
+    try {
+      const now = ac.currentTime + (delay || 0);
+      const sampleCount = Math.max(1, Math.floor(ac.sampleRate * dur));
+      const buffer = ac.createBuffer(1, sampleCount, ac.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < sampleCount; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / sampleCount);
+      }
+      const src = ac.createBufferSource();
+      src.buffer = buffer;
+      const filter = ac.createBiquadFilter();
+      filter.type = highpass ? "highpass" : "bandpass";
+      filter.frequency.setValueAtTime(highpass || 800, now);
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(vol || 0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ac.destination);
+      src.start(now);
+    } catch (e) {}
+  }
+
+  function startBgmLoop() {
+    stopBgmLoop();
+    if (!bgmEnabled) return;
+    bgmTimer = setInterval(() => {
+      if (!bgmEnabled) return;
+      const ac = ensure();
+      if (!ac) return;
+      try {
+        const freq = BGM_MELODY[bgmStep % BGM_MELODY.length];
+        bgmStep++;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.032, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      } catch (e) {}
+    }, 420);
+  }
+
+  function stopBgmLoop() {
+    if (bgmTimer) {
+      clearInterval(bgmTimer);
+      bgmTimer = null;
+    }
+  }
+
+  return {
+    unlock: ensure,
+    isSfxOn: () => sfxEnabled,
+    isBgmOn: () => bgmEnabled,
+    toggleSfx() {
+      sfxEnabled = !sfxEnabled;
+      if (sfxEnabled) this.playBeep();
+      return sfxEnabled;
+    },
+    toggleBgm() {
+      bgmEnabled = !bgmEnabled;
+      if (bgmEnabled) {
+        ensure();
+        startBgmLoop();
+      } else {
+        stopBgmLoop();
+      }
+      return bgmEnabled;
+    },
+    playStep() {
+      tone(135, 0.045, "triangle", 0.045, 0, 82);
+      noiseBurst(0.03, 0.025, 0, 600);
+    },
+    playBeep(pitch) {
+      tone(pitch || 680, 0.045, "square", 0.055, 0, (pitch || 680) * 1.08);
+    },
+    playSelect() {
+      tone(520, 0.04, "square", 0.05, 0, 780);
+    },
+    playCorrect() {
+      // 劍氣揮斬 + 勝利三和弦
+      noiseBurst(0.11, 0.08, 0, 1400);
+      tone(523.25, 0.09, "square", 0.075, 0.02);
+      tone(659.25, 0.09, "square", 0.075, 0.09);
+      tone(783.99, 0.11, "square", 0.08, 0.16);
+      tone(1046.5, 0.22, "triangle", 0.1, 0.23);
+    },
+    playWrong() {
+      // 低沉錯誤扣血音效
+      tone(215, 0.15, "sawtooth", 0.09, 0, 155);
+      tone(150, 0.22, "square", 0.085, 0.12, 95);
+    },
+    playVictory() {
+      // 五聲音階 8-bit 擊敗通關音效
+      const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+      notes.forEach((f, idx) => {
+        tone(f, idx === notes.length - 1 ? 0.36 : 0.1, "square", 0.075, idx * 0.085);
+        tone(f / 2, idx === notes.length - 1 ? 0.36 : 0.1, "triangle", 0.06, idx * 0.085);
+      });
+    },
+    playGrandVictory() {
+      const seq = [
+        [523.25, 0.0, 0.12], [659.25, 0.11, 0.12], [783.99, 0.22, 0.12],
+        [880.00, 0.34, 0.16], [783.99, 0.50, 0.11], [880.00, 0.62, 0.12],
+        [1046.5, 0.76, 0.45]
+      ];
+      seq.forEach(([f, d, dur]) => {
+        tone(f, dur, "square", 0.08, d);
+        tone(f * 0.5, dur, "triangle", 0.065, d);
+      });
+    }
+  };
+})();
+
+/* ============================================================================
+ * 16-bit 像素精靈繪製工具（自動加上 1px 深墨色 #1C1C1C 外描邊）
+ * ============================================================================ */
+function makeOffscreen(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  return { c, g };
+}
+
+function createOutlinedSprite(w, h, drawFn) {
+  const { c, g } = makeOffscreen(w, h);
+  drawFn(g, w, h);
+  const img = g.getImageData(0, 0, w, h);
+  const src = new Uint8ClampedArray(img.data);
+  const out = img.data;
+
+  const isOpaque = (x, y) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return false;
+    return src[(y * w + x) * 4 + 3] > 180;
+  };
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      if (src[idx + 3] <= 180) {
+        if (isOpaque(x - 1, y) || isOpaque(x + 1, y) || isOpaque(x, y - 1) || isOpaque(x, y + 1)) {
+          out[idx] = 28;      // #1C1C1C
+          out[idx + 1] = 28;
+          out[idx + 2] = 28;
+          out[idx + 3] = 255;
+        }
+      }
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+function px(g, x, y, w, h, color) {
+  g.fillStyle = color;
+  g.fillRect(x, y, w, h);
+}
+
+/* ============================================================================
+ * 角色與道具像素 Sprite 生成庫
+ * ============================================================================ */
+const SPRITES = {};
+const RELIC_ICONS = {};
+
+function buildAllSprites() {
+  // 1. 玩家（唐朝書生／小將）：黑色幞頭（兩側平伸帽翅）、青藍圓領袍、白色內領、深色革帶
+  function drawPlayer(g, legMode, bob) {
+    const y0 = bob ? 1 : 0;
+    // 黑色幞頭帽翅（兩側平伸）
+    px(g, 5, 6 + y0, 22, 2, "#262626");
+    px(g, 11, 3 + y0, 10, 5, "#262626");
+    px(g, 12, 4 + y0, 8, 2, "#3E3E3E");
+    // 臉部與頭髮
+    px(g, 11, 8 + y0, 10, 6, "#F4C99E");
+    px(g, 12, 10 + y0, 2, 2, "#1C1C1C"); // 左眼
+    px(g, 18, 10 + y0, 2, 2, "#1C1C1C"); // 右眼
+    px(g, 14, 13 + y0, 4, 1, "#C98D68"); // 口
+    // 白領與青藍圓領袍
+    px(g, 13, 14 + y0, 6, 2, PAL.xuanPaper);
+    px(g, 9, 15 + y0, 14, 11, "#2A7B7B");
+    px(g, 10, 15 + y0, 12, 4, "#3B9C9C");
+    px(g, 15, 16 + y0, 2, 9, "#1E5D5D");
+    // 袖口與雙手
+    px(g, 7, 16 + y0, 3, 7, "#2A7B7B");
+    px(g, 22, 16 + y0, 3, 7, "#2A7B7B");
+    px(g, 7, 22 + y0, 2, 2, "#F4C99E");
+    px(g, 23, 22 + y0, 2, 2, "#F4C99E");
+    // 深色革帶 + 金色銙帶扣
+    px(g, 9, 21 + y0, 14, 2, "#3E2318");
+    px(g, 14, 21 + y0, 4, 2, PAL.gold);
+    // 雙腳烏皮靴（走路交替）
+    if (legMode === 0) {
+      px(g, 11, 26, 4, 4, "#2B2624");
+      px(g, 17, 26, 4, 4, "#2B2624");
+    } else if (legMode === 1) {
+      px(g, 10, 25, 4, 5, "#2B2624");
+      px(g, 18, 26, 4, 3, "#2B2624");
+    } else {
+      px(g, 10, 26, 4, 3, "#2B2624");
+      px(g, 18, 25, 4, 5, "#2B2624");
+    }
+  }
+  SPRITES.playerIdle0 = createOutlinedSprite(32, 32, g => drawPlayer(g, 0, false));
+  SPRITES.playerIdle1 = createOutlinedSprite(32, 32, g => drawPlayer(g, 0, true));
+  SPRITES.playerWalk0 = createOutlinedSprite(32, 32, g => drawPlayer(g, 1, true));
+  SPRITES.playerWalk1 = createOutlinedSprite(32, 32, g => drawPlayer(g, 2, false));
+  SPRITES.playerRedHit = (() => {
+    const { c, g } = makeOffscreen(32, 32);
+    g.drawImage(SPRITES.playerIdle0, 0, 0);
+    g.globalCompositeOperation = "source-atop";
+    g.fillStyle = "rgba(255, 32, 32, 0.72)";
+    g.fillRect(0, 0, 32, 32);
+    return c;
+  })();
+
+  // 2. NPC 1：唐太宗 李世民（金色冕冠／通天冠、明黃龍袍、暗紅金紋、整齊黑鬍鬚）
+  function drawLiShimin(g, bob) {
+    const y0 = bob ? 1 : 0;
+    // 冕冠平頂與垂旒 + 金冠
+    px(g, 8, 2 + y0, 16, 2, PAL.gold);
+    px(g, 10, 4 + y0, 12, 4, PAL.goldShadow);
+    px(g, 13, 3 + y0, 6, 4, PAL.gold);
+    px(g, 9, 4 + y0, 1, 3, "#F5E6CC");
+    px(g, 22, 4 + y0, 1, 3, "#F5E6CC");
+    // 帝王面容與整齊黑鬍鬚
+    px(g, 11, 8 + y0, 10, 6, "#F3C699");
+    px(g, 12, 10 + y0, 2, 2, "#1C1C1C");
+    px(g, 18, 10 + y0, 2, 2, "#1C1C1C");
+    px(g, 11, 13 + y0, 10, 2, "#242424");
+    px(g, 13, 15 + y0, 6, 3, "#242424");
+    // 明黃色龍袍與紅金紋飾
+    px(g, 8, 15 + y0, 16, 13, PAL.gold);
+    px(g, 9, 15 + y0, 14, 4, "#F5CB42");
+    px(g, 6, 16 + y0, 3, 9, PAL.goldShadow);
+    px(g, 23, 16 + y0, 3, 9, PAL.goldShadow);
+    // 龍紋暗紅與金邊
+    px(g, 13, 18 + y0, 6, 4, PAL.vermilion);
+    px(g, 14, 19 + y0, 4, 2, PAL.gold);
+    px(g, 8, 22 + y0, 16, 2, PAL.vermilionDark);
+    px(g, 14, 22 + y0, 4, 2, "#F5E6CC");
+    px(g, 9, 26 + y0, 14, 2, PAL.vermilion);
+    // 雙靴
+    px(g, 11, 28, 4, 3, "#242424");
+    px(g, 17, 28, 4, 3, "#242424");
+  }
+  SPRITES.lishimin0 = createOutlinedSprite(32, 32, g => drawLiShimin(g, false));
+  SPRITES.lishimin1 = createOutlinedSprite(32, 32, g => drawLiShimin(g, true));
+
+  // 2b. 大明宮站崗紅甲侍衛（配金色長戟）
+  SPRITES.guard = createOutlinedSprite(32, 32, g => {
+    // 紅盔與金頂
+    px(g, 14, 3, 4, 2, PAL.gold);
+    px(g, 11, 5, 10, 4, PAL.vermilion);
+    px(g, 11, 8, 10, 1, PAL.gold);
+    // 臉
+    px(g, 12, 9, 8, 5, "#EDC093");
+    px(g, 13, 11, 2, 1, "#1C1C1C");
+    px(g, 17, 11, 2, 1, "#1C1C1C");
+    // 紅甲
+    px(g, 9, 14, 14, 12, PAL.vermilion);
+    px(g, 10, 15, 12, 4, PAL.vermilionDark);
+    px(g, 11, 16, 10, 2, PAL.gold);
+    px(g, 9, 21, 14, 2, "#3A1610");
+    px(g, 14, 21, 4, 2, PAL.gold);
+    // 靴
+    px(g, 11, 26, 4, 4, "#242424");
+    px(g, 17, 26, 4, 4, "#242424");
+    // 右側金色長戟
+    px(g, 25, 4, 2, 26, "#5C3A21");
+    px(g, 24, 2, 4, 5, PAL.gold);
+    px(g, 27, 4, 2, 3, PAL.vermilion);
+  });
+
+  // 3. NPC 2：玄奘法師（光頭、朱紅與金黃相間袈裟、右手高過頭頂金色錫杖帶圓環）
+  function drawXuanzang(g, bob) {
+    const y0 = bob ? 1 : 0;
+    // 光頭（圓潤頭型加高光）
+    px(g, 10, 6 + y0, 10, 8, "#F2C69C");
+    px(g, 11, 5 + y0, 8, 2, "#F2C69C");
+    px(g, 12, 6 + y0, 3, 2, "#FFE3C4");
+    px(g, 11, 10 + y0, 2, 2, "#1C1C1C");
+    px(g, 17, 10 + y0, 2, 2, "#1C1C1C");
+    px(g, 14, 13 + y0, 2, 1, "#C48A62");
+    // 內僧衣 + 朱紅與金黃相間袈裟
+    px(g, 8, 14 + y0, 14, 14, PAL.gold);
+    // 袈裟朱紅格紋斜披
+    px(g, 8, 14 + y0, 10, 4, PAL.vermilion);
+    px(g, 10, 18 + y0, 12, 4, PAL.vermilion);
+    px(g, 8, 22 + y0, 9, 4, PAL.vermilion);
+    px(g, 17, 22 + y0, 5, 4, PAL.goldShadow);
+    px(g, 11, 15 + y0, 3, 2, PAL.gold);
+    px(g, 15, 19 + y0, 3, 2, PAL.gold);
+    px(g, 10, 23 + y0, 3, 2, PAL.gold);
+    // 僧鞋
+    px(g, 10, 28, 4, 2, "#3E2B22");
+    px(g, 16, 28, 4, 2, "#3E2B22");
+    // 右手握比身高長的金色錫杖（頂端帶圓環像素）
+    px(g, 24, 9, 2, 21, PAL.goldShadow);
+    px(g, 24, 10, 1, 19, PAL.gold);
+    // 錫杖頂端圓環像素
+    px(g, 22, 2, 6, 2, PAL.gold);
+    px(g, 21, 4, 2, 4, PAL.gold);
+    px(g, 27, 4, 2, 4, PAL.gold);
+    px(g, 22, 8, 6, 2, PAL.gold);
+    px(g, 24, 4, 2, 3, "#FFF3B0"); // 錫杖內環珠飾
+  }
+  SPRITES.xuanzang0 = createOutlinedSprite(32, 32, g => drawXuanzang(g, false));
+  SPRITES.xuanzang1 = createOutlinedSprite(32, 32, g => drawXuanzang(g, true));
+
+  // 4. NPC 3：楊貴妃（高聳唐代墮馬髻配金色步搖、粉紅與淡紫齊胸襦裙）
+  function drawYangGuifei(g, bob) {
+    const y0 = bob ? 1 : 0;
+    // 高聳唐代墮馬髻 / 高髻
+    px(g, 11, 2 + y0, 10, 5, "#231E24");
+    px(g, 9, 4 + y0, 14, 5, "#231E24");
+    px(g, 13, 3 + y0, 5, 2, "#3E3642");
+    // 金色步搖簪飾
+    px(g, 14, 1 + y0, 4, 2, PAL.gold);
+    px(g, 19, 3 + y0, 4, 2, PAL.gold);
+    px(g, 22, 5 + y0, 2, 3, "#FFF1A8");
+    // 精緻面容與花鈿
+    px(g, 11, 8 + y0, 10, 6, "#FADAC0");
+    px(g, 15, 9 + y0, 2, 1, PAL.vermilion); // 額間紅花鈿
+    px(g, 12, 10 + y0, 2, 2, "#1C1C1C");
+    px(g, 18, 10 + y0, 2, 2, "#1C1C1C");
+    px(g, 15, 13 + y0, 2, 1, "#D95D77");
+    // 粉紅與淡紫齊胸襦裙
+    px(g, 10, 14 + y0, 12, 3, "#F29CB8"); // 粉紅上襦
+    px(g, 8, 15 + y0, 3, 7, "#F29CB8");
+    px(g, 21, 15 + y0, 3, 7, "#F29CB8");
+    px(g, 10, 17 + y0, 12, 2, PAL.vermilion); // 齊胸繫帶
+    px(g, 15, 17 + y0, 2, 5, PAL.gold); // 飄帶
+    // 淡紫長裙擺
+    px(g, 9, 19 + y0, 14, 10, "#A989D6");
+    px(g, 10, 19 + y0, 4, 10, "#C3A8E8");
+    px(g, 18, 19 + y0, 4, 10, "#8E6CC0");
+    px(g, 8, 26 + y0, 16, 3, "#F29CB8");
+    // 繡鞋
+    px(g, 11, 29, 4, 2, PAL.vermilion);
+    px(g, 17, 29, 4, 2, PAL.vermilion);
+  }
+  SPRITES.yangguifei0 = createOutlinedSprite(32, 32, g => drawYangGuifei(g, false));
+  SPRITES.yangguifei1 = createOutlinedSprite(32, 32, g => drawYangGuifei(g, true));
+
+  // 5. NPC 4（科舉制度考官）：諫議名臣 魏徵（黑幞頭、紫袍玉帶、白髯、手持象牙笏板）
+  function drawWeiZheng(g, bob) {
+    const y0 = bob ? 1 : 0;
+    px(g, 7, 6 + y0, 18, 2, "#242424");
+    px(g, 11, 3 + y0, 10, 5, "#242424");
+    px(g, 11, 8 + y0, 10, 6, "#ECC096");
+    px(g, 12, 10 + y0, 2, 2, "#1C1C1C");
+    px(g, 18, 10 + y0, 2, 2, "#1C1C1C");
+    px(g, 12, 13 + y0, 8, 4, "#9A9A9A"); // 灰白長髯
+    // 唐代三品以上紫袍
+    px(g, 8, 15 + y0, 16, 13, "#5E315B");
+    px(g, 9, 15 + y0, 14, 4, "#7B4578");
+    px(g, 8, 22 + y0, 16, 2, PAL.gold);
+    // 手持象牙笏板
+    px(g, 14, 16 + y0, 4, 7, PAL.xuanPaper);
+    px(g, 15, 17 + y0, 2, 5, "#FFFFFF");
+    px(g, 11, 28, 4, 3, "#242424");
+    px(g, 17, 28, 4, 3, "#242424");
+  }
+  SPRITES.weizheng0 = createOutlinedSprite(32, 32, g => drawWeiZheng(g, false));
+  SPRITES.weizheng1 = createOutlinedSprite(32, 32, g => drawWeiZheng(g, true));
+
+  // 6. 最終 Boss：安祿山（48x48 寬大 1.5 倍體型、鐵盔紅纓、深鐵灰與暗紫明光鎧、胸前雙圓形反光護心鏡、大型陌刀）
+  function drawAnLushan(g, bob) {
+    const y0 = bob ? 1 : 0;
+    // 鐵盔紅纓（高聳威武）
+    px(g, 19, 2 + y0, 6, 4, PAL.vermilion);
+    px(g, 18, 3 + y0, 8, 2, PAL.lanternGlow);
+    px(g, 15, 6 + y0, 14, 5, "#4E565C");
+    px(g, 14, 10 + y0, 16, 2, PAL.goldShadow);
+    // 寬大兇悍面容與濃鬚
+    px(g, 15, 12 + y0, 14, 8, "#DFA477");
+    px(g, 16, 14 + y0, 4, 2, "#1C1C1C"); // 怒眉目
+    px(g, 24, 14 + y0, 4, 2, "#1C1C1C");
+    px(g, 17, 15 + y0, 2, 1, "#FF5E3A"); // 煞氣紅目點綴
+    px(g, 25, 15 + y0, 2, 1, "#FF5E3A");
+    px(g, 15, 18 + y0, 14, 4, "#2B1E1A"); // 絡腮鬍
+    // 1.5 倍寬大肩甲與深鐵灰/暗紫明光鎧
+    px(g, 6, 20 + y0, 32, 19, "#484E54");
+    px(g, 4, 20 + y0, 8, 9, "#4B255E");   // 左暗紫披膊肩甲
+    px(g, 32, 20 + y0, 8, 9, "#4B255E");  // 右暗紫披膊肩甲
+    px(g, 6, 21 + y0, 32, 2, PAL.goldShadow);
+    // 暗紫戰袍底襯與甲裙
+    px(g, 9, 28 + y0, 26, 11, "#4B255E");
+    px(g, 10, 31 + y0, 24, 3, "#2E3338");
+    px(g, 12, 34 + y0, 20, 4, "#5D656C");
+    // 胸前兩個圓形反光護心鏡（明光鎧核心特徵）
+    // 左鏡
+    px(g, 12, 23 + y0, 6, 6, "#BFC9CA");
+    px(g, 13, 22 + y0, 4, 8, "#D5DBDB");
+    px(g, 13, 24 + y0, 2, 2, "#FFFFFF"); // 高光反光點
+    // 右鏡
+    px(g, 26, 23 + y0, 6, 6, "#BFC9CA");
+    px(g, 27, 22 + y0, 4, 8, "#D5DBDB");
+    px(g, 27, 24 + y0, 2, 2, "#FFFFFF"); // 高光反光點
+    // 粗腰帶與金扣
+    px(g, 8, 30 + y0, 28, 3, "#261614");
+    px(g, 19, 30 + y0, 6, 3, PAL.gold);
+    // 粗壯戰靴
+    px(g, 11, 39, 8, 6, "#2A2E33");
+    px(g, 25, 39, 8, 6, "#2A2E33");
+    px(g, 11, 39, 8, 2, PAL.goldShadow);
+    px(g, 25, 39, 8, 2, PAL.goldShadow);
+    // 手握大型唐代陌刀（右側斜立長柄雙刃大刀）
+    px(g, 40, 14, 3, 30, "#462514");
+    px(g, 39, 14, 5, 2, PAL.gold);
+    px(g, 39, 3, 5, 11, "#BDC3C7");
+    px(g, 40, 2, 3, 12, "#F2F4F4");
+    px(g, 41, 4, 2, 8, "#FFFFFF");
+  }
+  SPRITES.anlushan0 = createOutlinedSprite(48, 48, g => drawAnLushan(g, false));
+  SPRITES.anlushan1 = createOutlinedSprite(48, 48, g => drawAnLushan(g, true));
+
+  // === 5 件盛唐專屬信物像素圖示（24x24 帶 1px 黑邊） ===
+  const iconCanvas = {
+    goldScroll: createOutlinedSprite(24, 24, g => {
+      px(g, 4, 5, 16, 14, PAL.gold);
+      px(g, 6, 7, 12, 10, "#FFF1B8");
+      px(g, 3, 4, 3, 16, PAL.vermilion);
+      px(g, 18, 4, 3, 16, PAL.vermilion);
+      px(g, 8, 9, 8, 2, PAL.vermilion);
+      px(g, 8, 13, 8, 2, "#7A1414");
+    }),
+    sutra: createOutlinedSprite(24, 24, g => {
+      px(g, 4, 7, 16, 10, PAL.xuanPaper);
+      px(g, 6, 9, 12, 6, "#FFF7E6");
+      px(g, 3, 6, 3, 12, PAL.goldShadow);
+      px(g, 18, 6, 3, 12, PAL.goldShadow);
+      px(g, 11, 7, 2, 10, PAL.vermilion);
+      px(g, 9, 11, 6, 2, PAL.vermilion);
+    }),
+    coin: createOutlinedSprite(24, 24, g => {
+      px(g, 6, 4, 12, 16, PAL.gold);
+      px(g, 4, 6, 16, 12, PAL.gold);
+      px(g, 6, 6, 12, 12, PAL.goldShadow);
+      px(g, 7, 7, 10, 10, PAL.gold);
+      px(g, 10, 10, 4, 4, "#3B281E"); // 方孔
+      px(g, 8, 6, 3, 2, "#FFF5B8");
+    }),
+    jadeSeal: createOutlinedSprite(24, 24, g => {
+      px(g, 5, 12, 14, 8, PAL.whiteJade);
+      px(g, 6, 13, 12, 6, "#D5F5E3");
+      px(g, 6, 18, 12, 2, PAL.vermilion); // 朱砂印底
+      px(g, 8, 6, 8, 6, PAL.gold); // 金龍鈕
+      px(g, 10, 4, 4, 4, "#FFF0A0");
+    }),
+    sword: createOutlinedSprite(24, 24, g => {
+      for (let i = 0; i < 11; i++) {
+        px(g, 17 - i, 4 + i, 3, 3, "#D5DBDB");
+        px(g, 18 - i, 4 + i, 1, 2, "#FFFFFF");
+      }
+      px(g, 6, 13, 7, 2, PAL.gold);
+      px(g, 8, 12, 2, 6, PAL.gold);
+      px(g, 5, 16, 4, 4, PAL.vermilion);
+      px(g, 4, 18, 3, 3, PAL.gold);
+    })
+  };
+
+  Object.keys(iconCanvas).forEach(k => {
+    RELIC_ICONS[k] = iconCanvas[k].toDataURL();
+  });
+
+  // 設定玩家 HUD 頭像
+  document.getElementById("hud-portrait").src = SPRITES.playerIdle0.toDataURL();
+}
+
+/* ============================================================================
+ * NPC 與獎勵資料定義（與 QUESTION_BANK 對應）
+ * ============================================================================ */
+const TILE = 32;
+const MAP_COLS = 26;
+const MAP_ROWS = 48;
+const WORLD_W = MAP_COLS * TILE; // 832
+const WORLD_H = MAP_ROWS * TILE; // 1536
+
+const NPC_DEFINITIONS = [
+  {
+    id: "weizheng",
+    name: "諫議名臣・魏徵",
+    shortName: "魏徵",
+    zone: "south",
+    x: 16.2 * TILE,
+    y: 38.2 * TILE,
+    w: 32,
+    h: 32,
+    isBoss: false,
+    spriteKey: "weizheng",
+    exp: 150,
+    coins: 120,
+    relicName: "登科金榜",
+    relicDesc: "象徵盛唐科舉取士、廣納天下英才的金榜卷軸。",
+    relicIcon: "goldScroll",
+    introLines: [
+      "來者止步！方今天下多事，朝廷最重選賢任能。見你身著學子青袍，可知我大唐「科舉制度」的精髓所在？",
+      "若能連答對三道科舉試題，老夫便贈你『登科金榜』，助你北上護國！"
+    ],
+    postLines: [
+      "好！進士及第、公正取士，果然深明大唐禮法！快往北前往大雁塔與大明宮吧。"
+    ]
+  },
+  {
+    id: "xuanzang",
+    name: "玄奘法師",
+    shortName: "玄奘法師",
+    zone: "mid",
+    x: 8.2 * TILE,
+    y: 24.4 * TILE,
+    w: 32,
+    h: 32,
+    isBoss: false,
+    spriteKey: "xuanzang",
+    exp: 200,
+    coins: 160,
+    relicName: "玄奘經卷",
+    relicDesc: "見證絲綢之路中外文化交流的珍貴梵文譯經。",
+    relicIcon: "sutra",
+    introLines: [
+      "阿彌陀佛。貧僧在大雁塔下譯經多年，念及當年西行萬里、絲綢之路商旅如織，盛唐氣象何等恢宏！",
+      "施主欲護長安，請先通過三道「絲綢之路與中外交流」之考驗，取回『玄奘經卷』。"
+    ],
+    postLines: [
+      "善哉善哉！施主洞悉絲路交流史實，願此經卷護佑你一路平安。"
+    ]
+  },
+  {
+    id: "yangguifei",
+    name: "楊貴妃",
+    shortName: "楊貴妃",
+    zone: "mid",
+    x: 17.5 * TILE,
+    y: 24.4 * TILE,
+    w: 32,
+    h: 32,
+    isBoss: false,
+    spriteKey: "yangguifei",
+    exp: 250,
+    coins: 200,
+    relicName: "開元通寶",
+    relicDesc: "鑄造精良的盛唐錢幣，見證開元全盛日的經濟繁榮。",
+    relicIcon: "coin",
+    introLines: [
+      "雲想衣裳花想容，牡丹亭畔春風拂面。公子可曾記得，開元全盛之時長安是何等富庶輝煌？",
+      "如今漁陽烽火將起，你若能答對三題「開元盛世與天寶轉折」，本宮便將『開元通寶』賜予你。"
+    ],
+    postLines: [
+      "公子果然博古通今，居安思危方能守住盛唐基業，切莫忘記前車之鑑。"
+    ]
+  },
+  {
+    id: "lishimin",
+    name: "唐太宗 李世民",
+    shortName: "唐太宗",
+    zone: "north",
+    x: 8.2 * TILE,
+    y: 12.6 * TILE,
+    w: 32,
+    h: 32,
+    isBoss: false,
+    spriteKey: "lishimin",
+    exp: 300,
+    coins: 280,
+    relicName: "傳國玉璽",
+    relicDesc: "象徵貞觀盛世君明臣賢、萬國來朝的帝王玉璽。",
+    relicIcon: "jadeSeal",
+    introLines: [
+      "大明宮前，國祚攸關！朕昔日創「貞觀之治」，任賢納諫、懷柔四夷，方有今日萬國來朝之盛世。",
+      "年輕人，且接下朕的三道治國考題！若能盡數答對，朕親授你『傳國玉璽』，迎戰含元殿前的叛逆！"
+    ],
+    postLines: [
+      "好一個盛唐棟樑！有你如此才學與膽識，安祿山之亂必可平定！"
+    ]
+  },
+  {
+    id: "anlushan",
+    name: "叛軍首領・安祿山",
+    shortName: "安祿山",
+    zone: "north",
+    x: 13.0 * TILE,
+    y: 8.8 * TILE,
+    w: 48,
+    h: 48,
+    isBoss: true,
+    spriteKey: "anlushan",
+    exp: 500,
+    coins: 500,
+    relicName: "尚方寶劍",
+    relicDesc: "斬除叛逆、平定安史之亂的御賜神兵！",
+    relicIcon: "sword",
+    introLines: [
+      "哈哈哈！本帥手握平盧、范陽、河東十八萬精兵，大明宮含元殿已近在咫尺！",
+      "區區長安書生竟敢憑史書阻我陌刀？有膽就連破我四道「安史之亂」鐵陣！"
+    ],
+    postLines: [
+      "呃啊……想不到大唐竟有如此精通史略之奇才，本帥甘拜下風！"
+    ]
+  }
+];
+
+/* ============================================================================
+ * 盛唐長安三區像素地圖建構（南區朱雀大街、中區大雁塔廣場、北區大明宮含元殿）
+ * ============================================================================ */
+const solidGrid = [];
+let staticMapCanvas = null;
+const animatedProps = {
+  lanterns: [],
+  banners: [],
+  willows: [],
+  ponds: [],
+  censers: [],
+  flags: [],
+  guards: [
+    { x: 6.7 * TILE, y: 12.2 * TILE },
+    { x: 9.3 * TILE, y: 12.2 * TILE }
+  ]
+};
+
+function initSolidGrid() {
+  for (let r = 0; r < MAP_ROWS; r++) {
+    solidGrid[r] = new Uint8Array(MAP_COLS);
+    for (let c = 0; c < MAP_COLS; c++) {
+      // 地圖四週邊界不可走出
+      if (r === 0 || r === MAP_ROWS - 1 || c === 0 || c === MAP_COLS - 1) {
+        solidGrid[r][c] = 1;
+      }
+    }
+  }
+}
+
+function markSolidRect(c1, r1, c2, r2) {
+  for (let r = r1; r <= r2; r++) {
+    for (let c = c1; c <= c2; c++) {
+      if (r >= 0 && r < MAP_ROWS && c >= 0 && c < MAP_COLS) {
+        solidGrid[r][c] = 1;
+      }
+    }
+  }
+}
+
+function clearSolidRect(c1, r1, c2, r2) {
+  for (let r = r1; r <= r2; r++) {
+    for (let c = c1; c <= c2; c++) {
+      if (r >= 0 && r < MAP_ROWS && c >= 0 && c < MAP_COLS) {
+        solidGrid[r][c] = 0;
+      }
+    }
+  }
+}
+
+function drawStoneTile(g, x, y, light, dark) {
+  px(g, x, y, 32, 32, light);
+  px(g, x, y, 32, 2, dark);
+  px(g, x, y, 2, 32, dark);
+  px(g, x + 16, y, 1, 16, dark);
+  px(g, x, y + 16, 32, 1, dark);
+  px(g, x + 8, y + 16, 1, 16, dark);
+  px(g, x + 24, y + 16, 1, 16, dark);
+}
+
+function drawGroundEarth(g, x, y) {
+  px(g, x, y, 32, 32, "#9B8A72");
+  px(g, x + 4, y + 6, 4, 2, "#87765E");
+  px(g, x + 18, y + 20, 6, 2, "#87765E");
+  px(g, x + 12, y + 12, 3, 2, "#AE9D84");
+}
+
+function drawBuildingShadow(g, x, y, w, h, offset) {
+  const off = offset || 10;
+  g.fillStyle = PAL.archShadow;
+  g.fillRect(x + off, y + off, w, h);
+}
+
+function drawTangShop(g, x, y, w, h, label, isTavern) {
+  // 建築右下角半透明深藍色立體陰影
+  drawBuildingShadow(g, x, y + 12, w, h - 12, 12);
+
+  // 屋身木結構與白粉牆
+  px(g, x + 6, y + 48, w - 12, h - 48, PAL.xuanPaper);
+  px(g, x + 6, y + h - 14, w - 12, 14, PAL.stoneDark);
+  // 朱紅／深木立柱
+  for (let pxX = x + 8; pxX <= x + w - 14; pxX += 36) {
+    px(g, pxX, y + 48, 8, h - 54, isTavern ? PAL.vermilion : PAL.wood);
+    px(g, pxX + 6, y + 48, 2, h - 54, isTavern ? PAL.vermilionDark : PAL.woodDark);
+  }
+  // 橫樑與木格窗
+  px(g, x + 6, y + 48, w - 12, 8, PAL.woodDark);
+  for (let wx = x + 22; wx < x + w - 34; wx += 36) {
+    px(g, wx, y + 64, 20, 22, PAL.woodDark);
+    px(g, wx + 2, y + 66, 16, 18, "#E8B96A");
+    px(g, wx + 9, y + 66, 2, 18, PAL.woodDark);
+    px(g, wx + 2, y + 74, 16, 2, PAL.woodDark);
+  }
+  // 敞開大門與匾額
+  const doorX = x + Math.floor(w / 2) - 18;
+  px(g, doorX, y + h - 46, 36, 42, "#2A1810");
+  px(g, doorX + 4, y + h - 42, 28, 36, "#4A2618");
+  px(g, doorX - 8, y + 54, 52, 14, PAL.ink);
+  px(g, doorX - 6, y + 56, 48, 10, isTavern ? PAL.vermilionDark : "#2B4C4A");
+  g.fillStyle = PAL.gold;
+  g.font = "bold 9px serif";
+  g.textAlign = "center";
+  g.fillText(label, x + w / 2, y + 64);
+
+  // 布莊展示彩帛
+  if (!isTavern) {
+    px(g, x + 22, y + h - 32, 10, 20, PAL.vermilion);
+    px(g, x + 34, y + h - 32, 10, 20, PAL.gold);
+    px(g, x + 46, y + h - 32, 10, 20, "#2E86AB");
+  }
+
+  // 青灰屋瓦廡殿／歇山頂屋頂（帶飛簷）
+  px(g, x - 4, y + 40, w + 8, 12, PAL.stoneDark);
+  px(g, x, y + 14, w, 30, PAL.stoneLight);
+  for (let ry = y + 16; ry < y + 44; ry += 6) {
+    px(g, x, ry, w, 2, PAL.stoneDark);
+  }
+  for (let rx = x + 6; rx < x + w - 4; rx += 10) {
+    px(g, rx, y + 14, 2, 30, "#373E3E");
+  }
+  // 屋脊與飛簷翹角
+  px(g, x + 12, y + 10, w - 24, 6, PAL.stoneDark);
+  px(g, x + 12, y + 10, w - 24, 2, "#839192");
+  px(g, x - 8, y + 38, 10, 6, PAL.stoneDark);
+  px(g, x + w - 2, y + 38, 10, 6, PAL.stoneDark);
+  // 1px 外描邊強化屋頂輪廓
+  g.strokeStyle = PAL.ink;
+  g.lineWidth = 1;
+  g.strokeRect(x + 0.5, y + 14.5, w - 1, 30);
+}
+
+function drawDayanPagoda(g, x, y) {
+  // 大雁塔（五層方形樓閣式磚塔，具飛簷層次與右下深藍陰影）
+  const baseW = 160;
+  const baseH = 220;
+  drawBuildingShadow(g, x + 14, y + 36, baseW - 12, baseH - 30, 14);
+
+  // 磚石基座
+  px(g, x + 6, y + 190, baseW - 12, 32, PAL.stoneLight);
+  px(g, x + 10, y + 194, baseW - 20, 24, "#C5B08E");
+  px(g, x + 6, y + 216, baseW - 12, 6, PAL.stoneDark);
+
+  const tiers = [
+    { w: 128, h: 38, ty: 154 },
+    { w: 108, h: 34, ty: 120 },
+    { w: 88, h: 30, ty: 90 },
+    { w: 68, h: 28, ty: 62 },
+    { w: 50, h: 26, ty: 36 }
+  ];
+
+  tiers.forEach(t => {
+    const tx = x + Math.floor((baseW - t.w) / 2);
+    // 磚塔塔身（土黃與青磚層次）
+    px(g, tx, y + t.ty, t.w, t.h, "#B89768");
+    px(g, tx + t.w - 14, y + t.ty, 14, t.h, "#8C6F47");
+    px(g, tx, y + t.ty, t.w, 3, PAL.ink);
+    // 每層券門
+    px(g, x + Math.floor(baseW / 2) - 7, y + t.ty + t.h - 18, 14, 18, "#2C1E14");
+    px(g, x + Math.floor(baseW / 2) - 5, y + t.ty + t.h - 16, 10, 14, "#4A3220");
+    // 層層飛簷
+    px(g, tx - 10, y + t.ty - 6, t.w + 20, 8, PAL.stoneDark);
+    px(g, tx - 6, y + t.ty - 8, t.w + 12, 4, PAL.goldShadow);
+    // 飛簷翹角
+    px(g, tx - 13, y + t.ty - 9, 5, 4, PAL.stoneDark);
+    px(g, tx + t.w + 8, y + t.ty - 9, 5, 4, PAL.stoneDark);
+  });
+
+  // 塔頂與金色塔剎
+  const cx = x + Math.floor(baseW / 2);
+  px(g, cx - 18, y + 26, 36, 10, PAL.stoneDark);
+  px(g, cx - 12, y + 20, 24, 6, PAL.goldShadow);
+  px(g, cx - 3, y + 4, 6, 18, PAL.gold);
+  px(g, cx - 5, y + 10, 10, 3, PAL.gold);
+  px(g, cx - 2, y + 2, 4, 4, "#FFF2A8");
+}
+
+function drawGardenPavilion(g, x, y) {
+  // 宮廷花園牡丹亭（朱紅柱、金黃琉璃亭頂、深藍陰影、牡丹花叢）
+  const w = 152;
+  const h = 156;
+  drawBuildingShadow(g, x + 10, y + 36, w - 10, h - 34, 12);
+
+  // 漢白玉亭台基座
+  px(g, x + 12, y + 114, w - 24, 34, PAL.whiteJade);
+  px(g, x + 12, y + 142, w - 24, 6, PAL.whiteJadeShadow);
+  px(g, x + 16, y + 118, w - 32, 22, "#D5DADF");
+
+  // 四根朱紅亭柱
+  [x + 22, x + 52, x + w - 60, x + w - 30].forEach(cx => {
+    px(g, cx, y + 62, 8, 60, PAL.vermilion);
+    px(g, cx + 6, y + 62, 2, 60, PAL.vermilionDark);
+  });
+
+  // 斗拱與額枋
+  px(g, x + 16, y + 54, w - 32, 10, PAL.vermilionDark);
+  px(g, x + 18, y + 56, w - 36, 4, PAL.gold);
+
+  // 重簷金色琉璃亭頂
+  px(g, x + 2, y + 44, w - 4, 12, PAL.goldShadow);
+  px(g, x + 10, y + 30, w - 20, 16, PAL.gold);
+  px(g, x + 26, y + 18, w - 52, 14, PAL.goldShadow);
+  px(g, x + 38, y + 10, w - 76, 10, PAL.gold);
+  px(g, x + w / 2 - 4, y + 2, 8, 10, "#FFF0A0");
+  // 翹角
+  px(g, x - 3, y + 41, 8, 5, PAL.gold);
+  px(g, x + w - 5, y + 41, 8, 5, PAL.gold);
+
+  // 亭前牡丹花叢（翠葉與紅粉牡丹）
+  const flowers = [
+    [x + 12, y + 158], [x + 42, y + 164], [x + 106, y + 164], [x + 134, y + 156],
+    [x + 24, y + 178], [x + 120, y + 178]
+  ];
+  flowers.forEach(([fx, fy]) => {
+    px(g, fx, fy, 20, 14, PAL.willowDark);
+    px(g, fx + 2, fy + 2, 16, 10, PAL.willow);
+    px(g, fx + 3, fy + 3, 5, 5, "#E85D88");
+    px(g, fx + 11, fy + 2, 5, 5, "#F29CB8");
+    px(g, fx + 7, fy + 7, 5, 4, PAL.gold);
+  });
+}
+
+function drawHanyuanPalace(g) {
+  // 北區：大明宮含元殿（宏偉廡殿頂宮殿：朱紅粗柱、層層斗拱陰影、飛揚金色屋脊）
+  const x = 4 * TILE;
+  const y = 16;
+  const w = 18 * TILE; // 576px
+  const h = 196;
+
+  // 右下深藍色建築立體陰影
+  drawBuildingShadow(g, x + 12, y + 48, w - 12, h - 42, 14);
+
+  // 殿身牆壁與朱紅宮門
+  px(g, x + 28, y + 96, w - 56, 98, PAL.vermilionDark);
+  px(g, x + 34, y + 100, w - 68, 90, PAL.vermilion);
+  // 金釘朱紅大門（中央三開間）
+  for (let i = 0; i < 3; i++) {
+    const dx = x + 188 + i * 74;
+    px(g, dx, y + 116, 52, 74, "#5E0E0E");
+    px(g, dx + 3, y + 119, 46, 68, "#8F1818");
+    px(g, dx + 25, y + 119, 2, 68, PAL.ink);
+    for (let ny = 0; ny < 4; ny++) {
+      px(g, dx + 9, y + 128 + ny * 14, 3, 3, PAL.gold);
+      px(g, dx + 17, y + 128 + ny * 14, 3, 3, PAL.gold);
+      px(g, dx + 32, y + 128 + ny * 14, 3, 3, PAL.gold);
+      px(g, dx + 40, y + 128 + ny * 14, 3, 3, PAL.gold);
+    }
+  }
+
+  // 8 根宏偉朱紅粗柱（帶暗紅立體陰影與漢白玉柱礎）
+  for (let i = 0; i < 8; i++) {
+    const cx = x + 36 + i * 70;
+    px(g, cx, y + 98, 16, 92, PAL.vermilion);
+    px(g, cx + 11, y + 98, 5, 92, PAL.vermilionDark);
+    px(g, cx + 2, y + 98, 2, 92, "#D43838");
+    px(g, cx - 2, y + 186, 20, 8, PAL.whiteJade);
+    px(g, cx - 2, y + 192, 20, 3, PAL.whiteJadeShadow);
+  }
+
+  // 層層斗拱陰影（下簷）
+  px(g, x + 14, y + 84, w - 28, 16, "#2D0B0B");
+  for (let bx = x + 20; bx < x + w - 24; bx += 16) {
+    px(g, bx, y + 86, 10, 6, PAL.vermilion);
+    px(g, bx + 2, y + 92, 6, 6, PAL.goldShadow);
+  }
+
+  // 下層重簷琉璃瓦屋頂
+  px(g, x - 4, y + 66, w + 8, 20, PAL.goldShadow);
+  px(g, x + 2, y + 68, w - 4, 14, PAL.gold);
+  for (let tx = x + 6; tx < x + w - 6; tx += 12) {
+    px(g, tx, y + 68, 2, 16, PAL.goldShadow);
+  }
+  // 下層飛簷翹角
+  px(g, x - 12, y + 62, 12, 8, PAL.gold);
+  px(g, x + w, y + 62, 12, 8, PAL.gold);
+
+  // 上層斗拱陰影
+  px(g, x + 46, y + 54, w - 92, 12, "#2D0B0B");
+  for (let bx = x + 52; bx < x + w - 56; bx += 16) {
+    px(g, bx, y + 56, 8, 8, PAL.goldShadow);
+  }
+
+  // 主廡殿頂（金黃琉璃瓦 + 暗金瓦隴）
+  px(g, x + 28, y + 20, w - 56, 36, PAL.gold);
+  px(g, x + 44, y + 12, w - 88, 12, PAL.goldShadow);
+  for (let tx = x + 34; tx < x + w - 34; tx += 12) {
+    px(g, tx, y + 20, 3, 36, PAL.goldShadow);
+  }
+  px(g, x + 28, y + 50, w - 56, 6, "#9A6D07");
+  // 飛揚金色正脊與雙端鴟吻
+  px(g, x + 76, y + 6, w - 152, 8, PAL.gold);
+  px(g, x + 76, y + 6, w - 152, 3, "#FFF1A8");
+  px(g, x + 68, y + 1, 12, 12, PAL.gold);
+  px(g, x + w - 80, y + 1, 12, 12, PAL.gold);
+  // 含元殿御匾
+  px(g, x + w / 2 - 44, y + 86, 88, 24, PAL.ink);
+  px(g, x + w / 2 - 42, y + 88, 84, 20, "#243554");
+  px(g, x + w / 2 - 40, y + 90, 80, 16, PAL.goldShadow);
+  px(g, x + w / 2 - 38, y + 92, 76, 12, "#1A2540");
+  g.fillStyle = PAL.gold;
+  g.font = "bold 11px serif";
+  g.textAlign = "center";
+  g.fillText("大明宮・含元殿", x + w / 2, y + 102);
+}
+
+function buildStaticMap() {
+  initSolidGrid();
+  const { c, g } = makeOffscreen(WORLD_W, WORLD_H);
+
+  // 1. 鋪設三個區域的基礎地面
+  for (let r = 0; r < MAP_ROWS; r++) {
+    for (let col = 0; col < MAP_COLS; col++) {
+      const x = col * TILE;
+      const y = r * TILE;
+
+      if (r >= 32) {
+        // === 南區：朱雀大街與西市 ===
+        if (col >= 10 && col <= 15) {
+          drawStoneTile(g, x, y, PAL.stoneLight, PAL.stoneDark);
+        } else if (col === 9 || col === 16) {
+          // 街道兩側排水溝
+          px(g, x, y, 32, 32, PAL.stoneDark);
+          px(g, x + 6, y, 20, 32, "#283238");
+          px(g, x + 10, y + 4, 3, 18, "#3B5360");
+        } else {
+          drawGroundEarth(g, x, y);
+        }
+      } else if (r >= 16) {
+        // === 中區：國子監／大雁塔廣場 ===
+        const isMainPath = (col >= 10 && col <= 15) || (r >= 27 && r <= 29);
+        if (isMainPath) {
+          drawStoneTile(g, x, y, "#707B7C", PAL.stoneDark);
+        } else {
+          // 對稱磚石廣場
+          const alt = (r + col) % 2 === 0;
+          px(g, x, y, 32, 32, alt ? "#968E7E" : "#887F6F");
+          px(g, x, y, 32, 1, "#6C6559");
+          px(g, x, y, 1, 32, "#6C6559");
+        }
+      } else {
+        // === 北區：大明宮含元殿（漢白玉臺階與紅地毯御道） ===
+        px(g, x, y, 32, 32, PAL.whiteJade);
+        px(g, x, y, 32, 1, PAL.whiteJadeShadow);
+        px(g, x, y, 1, 32, PAL.whiteJadeShadow);
+        // 漢白玉臺階橫紋
+        if (r === 15 || r === 11 || r === 7) {
+          px(g, x, y + 8, 32, 4, PAL.whiteJadeShadow);
+          px(g, x, y + 18, 32, 4, PAL.whiteJadeShadow);
+          px(g, x, y + 28, 32, 4, "#AEB6BF");
+        }
+        // 中央紅地毯御道
+        if (col >= 11 && col <= 14 && r >= 6) {
+          px(g, x, y, 32, 32, PAL.vermilion);
+          if (col === 11) px(g, x + 2, y, 4, 32, PAL.gold);
+          if (col === 14) px(g, x + 26, y, 4, 32, PAL.gold);
+          if ((r % 2 === 0) && (col === 12 || col === 13)) {
+            px(g, x + 10, y + 12, 12, 8, PAL.vermilionDark);
+            px(g, x + 13, y + 14, 6, 4, PAL.goldShadow);
+          }
+        }
+      }
+    }
+  }
+
+  // === 南區建築與街景道具 ===
+  // 左側：太白酒樓
+  drawTangShop(g, 1 * TILE + 12, 35 * TILE, 7 * TILE + 8, 6 * TILE, "太白酒樓", true);
+  markSolidRect(1, 35, 8, 40);
+  // 右側：錦繡布莊・茶坊
+  drawTangShop(g, 17 * TILE + 12, 35 * TILE, 7 * TILE + 8, 6 * TILE, "錦繡茶坊", false);
+  markSolidRect(17, 35, 24, 40);
+
+  // 紅燈籠位置（屋簷懸掛）
+  animatedProps.lanterns.push(
+    { x: 2.2 * TILE, y: 36.8 * TILE }, { x: 7.4 * TILE, y: 36.8 * TILE },
+    { x: 18.2 * TILE, y: 36.8 * TILE }, { x: 23.4 * TILE, y: 36.8 * TILE }
+  );
+  // 「酒」「茶」招旗
+  animatedProps.banners.push(
+    { x: 8.6 * TILE, y: 38.6 * TILE, text: "酒", color: PAL.vermilion },
+    { x: 17.1 * TILE, y: 38.6 * TILE, text: "茶", color: "#2D6A4F" }
+  );
+
+  // 酒罈（太白酒樓門前）
+  [[8.1, 41.2], [8.5, 41.3], [7.8, 41.5]].forEach(([cx, cy]) => {
+    const jx = Math.round(cx * TILE), jy = Math.round(cy * TILE);
+    px(g, jx, jy + 4, 14, 14, "#8E4A2B");
+    px(g, jx + 2, jy + 2, 10, 4, PAL.vermilion);
+    px(g, jx + 3, jy + 7, 3, 5, "#B56A45");
+  });
+  markSolidRect(7, 41, 8, 41);
+
+  // 木頭攤車（布莊前）
+  const cartX = 18 * TILE, cartY = 41.4 * TILE;
+  drawBuildingShadow(g, cartX, cartY + 8, 56, 30, 6);
+  px(g, cartX, cartY + 12, 52, 22, PAL.wood);
+  px(g, cartX + 4, cartY + 15, 44, 14, PAL.woodLight);
+  px(g, cartX - 2, cartY, 56, 12, PAL.vermilion);
+  px(g, cartX + 8, cartY + 2, 12, 8, PAL.xuanPaper);
+  px(g, cartX + 32, cartY + 2, 12, 8, PAL.xuanPaper);
+  px(g, cartX + 6, cartY + 32, 10, 10, PAL.ink);
+  px(g, cartX + 36, cartY + 32, 10, 10, PAL.ink);
+  markSolidRect(18, 41, 19, 42);
+
+  // 青石燈籠（街道四處）
+  [[9, 43], [16, 43], [9, 34], [16, 34]].forEach(([lc, lr]) => {
+    const lx = lc * TILE + 8, ly = lr * TILE + 4;
+    px(g, lx + 2, ly + 20, 12, 6, PAL.stoneDark);
+    px(g, lx + 5, ly + 10, 6, 10, PAL.stoneLight);
+    px(g, lx + 3, ly + 4, 10, 7, PAL.gold);
+    px(g, lx + 1, ly + 1, 14, 4, PAL.stoneDark);
+    animatedProps.lanterns.push({ x: lx + 8, y: ly + 7, small: true });
+    solidGrid[lr][lc] = 1;
+  });
+
+  // 翠綠垂柳位置（南區大街兩旁與中區廣場邊）
+  const willowCoords = [
+    [8, 45], [17, 45], [8, 33], [17, 33],
+    [2, 29], [23, 29], [2, 17], [23, 17]
+  ];
+  willowCoords.forEach(([wc, wr]) => {
+    animatedProps.willows.push({ x: wc * TILE + 16, y: wr * TILE + 16 });
+    solidGrid[wr][wc] = 1;
+  });
+
+  // === 中區：水池、石橋、大雁塔、宮廷花園 ===
+  // 中央小水池（左右兩半，中間為可通行石橋）
+  const pondY = 22 * TILE;
+  const pondH = 4 * TILE;
+  // 左池
+  px(g, 9 * TILE, pondY, 3 * TILE, pondH, PAL.stoneDark);
+  px(g, 9 * TILE + 4, pondY + 4, 3 * TILE - 8, pondH - 8, PAL.pondBlue);
+  px(g, 9 * TILE + 4, pondY + 4, 3 * TILE - 8, 8, PAL.pondDark);
+  // 右池
+  px(g, 14 * TILE, pondY, 3 * TILE, pondH, PAL.stoneDark);
+  px(g, 14 * TILE + 4, pondY + 4, 3 * TILE - 8, pondH - 8, PAL.pondBlue);
+  px(g, 14 * TILE + 4, pondY + 4, 3 * TILE - 8, 8, PAL.pondDark);
+  animatedProps.ponds.push(
+    { x: 9 * TILE + 8, y: pondY + 14, w: 3 * TILE - 16, h: pondH - 22 },
+    { x: 14 * TILE + 8, y: pondY + 14, w: 3 * TILE - 16, h: pondH - 22 }
+  );
+  markSolidRect(9, 22, 11, 25);
+  markSolidRect(14, 22, 16, 25);
+
+  // 中央漢白玉石橋（cols 12-13 可走！）
+  px(g, 12 * TILE, pondY - 2, 2 * TILE, pondH + 4, PAL.whiteJade);
+  px(g, 12 * TILE, pondY - 2, 6, pondH + 4, PAL.whiteJadeShadow);
+  px(g, 14 * TILE - 6, pondY - 2, 6, pondH + 4, PAL.whiteJadeShadow);
+  for (let by = pondY; by <= pondY + pondH; by += 24) {
+    px(g, 12 * TILE, by, 7, 7, PAL.vermilion);
+    px(g, 14 * TILE - 7, by, 7, 7, PAL.vermilion);
+  }
+  clearSolidRect(12, 21, 13, 26);
+
+  // 西側地標：大雁塔
+  drawDayanPagoda(g, 2 * TILE, 17 * TILE + 8);
+  markSolidRect(2, 18, 6, 24);
+
+  // 東側地標：宮廷牡丹花園
+  drawGardenPavilion(g, 19 * TILE, 18 * TILE);
+  markSolidRect(19, 18, 23, 23);
+
+  // === 北區：宮牆、含元殿、銅鼎、儀仗旗幟 ===
+  // 大明宮兩側朱紅宮牆（中央預留寬闊御道入口）
+  for (let col = 1; col < MAP_COLS - 1; col++) {
+    if (col >= 10 && col <= 15) continue;
+    const wx = col * TILE, wy = 15 * TILE;
+    px(g, wx, wy + 8, 32, 22, PAL.vermilion);
+    px(g, wx, wy + 24, 32, 6, PAL.vermilionDark);
+    px(g, wx, wy + 2, 32, 8, PAL.gold);
+    px(g, wx, wy + 8, 32, 2, PAL.goldShadow);
+    solidGrid[15][col] = 1;
+  }
+
+  // 含元殿主建築
+  drawHanyuanPalace(g);
+  markSolidRect(4, 1, 21, 6);
+
+  // 殿前金色香爐／銅鼎（兩尊）
+  [[10, 8], [15, 8]].forEach(([cc, cr]) => {
+    const cx = cc * TILE + 6, cy = cr * TILE + 6;
+    px(g, cx + 2, cy + 16, 4, 8, PAL.goldShadow);
+    px(g, cx + 14, cy + 16, 4, 8, PAL.goldShadow);
+    px(g, cx, cy + 6, 20, 12, PAL.gold);
+    px(g, cx + 2, cy + 8, 16, 8, PAL.goldShadow);
+    px(g, cx - 2, cy + 4, 4, 6, PAL.gold);
+    px(g, cx + 18, cy + 4, 4, 6, PAL.gold);
+    animatedProps.censers.push({ x: cx + 10, y: cy + 4 });
+    solidGrid[cr][cc] = 1;
+  });
+
+  // 飄動儀仗旗幟（御道兩側）
+  [[10, 10], [15, 10], [10, 13], [15, 13], [6, 8], [19, 8]].forEach(([fc, fr]) => {
+    animatedProps.flags.push({ x: fc * TILE + 16, y: fr * TILE + 26 });
+    solidGrid[fr][fc] = 1;
+  });
+
+  // 兩名紅甲侍衛碰撞格
+  solidGrid[12][6] = 1;
+  solidGrid[12][9] = 1;
+
+  staticMapCanvas = c;
+}
+
+/* ============================================================================
+ * 遊戲核心狀態
+ * ============================================================================ */
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+
+const keys = {};
+const vKeys = { up: false, down: false, left: false, right: false };
+let walkTarget = null;
+const isTouchDevice = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+if (isTouchDevice) document.body.classList.add("has-touch");
+
+let gameState = "INTRO"; // INTRO | EXPLORE | DIALOGUE | BATTLE | REWARD | ENDING
+let timeSec = 0;
+let playElapsedSec = 0;
+let currentZone = "";
+let zoneBannerTimer = 0;
+let stepSoundCooldown = 0;
+
+function isPortraitLayout() {
+  return window.innerWidth / Math.max(1, window.innerHeight) <= 1.1;
+}
+
+function setGameState(nextState) {
+  gameState = nextState;
+  const states = ["state-intro", "state-explore", "state-dialogue", "state-battle", "state-reward", "state-ending"];
+  states.forEach(cls => document.body.classList.remove(cls));
+  document.body.classList.add("state-" + nextState.toLowerCase());
+  if (nextState !== "EXPLORE") {
+    walkTarget = null;
+    clearVirtualKeys();
+  }
+}
+
+function clearVirtualKeys() {
+  vKeys.up = vKeys.down = vKeys.left = vKeys.right = false;
+  document.querySelectorAll(".dpad-btn").forEach(b => b.classList.remove("active"));
+}
+
+const player = {
+  x: 13 * TILE,
+  y: 44.5 * TILE,
+  w: 20,
+  h: 16,
+  speed: 138,
+  facingLeft: false,
+  moving: false,
+  animTimer: 0,
+  hp: 100,
+  maxHp: 100,
+  exp: 0,
+  coins: 0,
+  defeatedIds: new Set(),
+  relics: new Set(),
+  totalAnswers: 0,
+  correctAnswers: 0,
+  retries: 0
+};
+
+const camera = { x: 0, y: 0 };
+let shakeTimer = 0;
+let shakeIntensity = 0;
+const particles = [];
+const floatingTexts = [];
+const auraParticles = [];
+
+// 對話狀態
+const dlg = {
+  npc: null,
+  lines: [],
+  lineIdx: 0,
+  shownChars: 0,
+  charTimer: 0,
+  choices: [],
+  selectedChoice: 0,
+  onComplete: null
+};
+
+// 問答戰鬥狀態
+const battle = {
+  npc: null,
+  isPractice: false,
+  queue: [],
+  totalCount: 0,
+  clearedCount: 0,
+  selectedOpt: 0,
+  locked: false,
+  lastWasCorrect: false,
+  // 戰鬥舞台動畫計時器
+  slashTimer: 0,
+  enemyHitTimer: 0,
+  playerFlashTimer: 0,
+  playerLunge: 0,
+  enemyLunge: 0,
+  defeatAnimTimer: 0
+};
+
+/* ============================================================================
+ * 工具與 UI 更新函數
+ * ============================================================================ */
+function getNpcById(id) {
+  return NPC_DEFINITIONS.find(n => n.id === id);
+}
+
+function getQuestionsForNpc(npcId) {
+  const entry = QUESTION_BANK.find(b => b.npcId === npcId);
+  return entry ? entry : { theme: "唐朝歷史", questions: [] };
+}
+
+function getNpcSprite(npc, frameIdx) {
+  const key = npc.spriteKey + (frameIdx ? "1" : "0");
+  return SPRITES[key] || SPRITES.playerIdle0;
+}
+
+function formatTime(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const mm = String(Math.floor(s / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return mm + ":" + ss;
+}
+
+function triggerShake(duration, intensity) {
+  shakeTimer = Math.max(shakeTimer, duration);
+  shakeIntensity = Math.max(shakeIntensity, intensity);
+}
+
+function spawnParticles(x, y, count, colors, speed) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = (0.3 + Math.random() * 0.9) * (speed || 120);
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd - 30,
+      size: Math.random() < 0.5 ? 3 : 4,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      life: 0.45 + Math.random() * 0.45,
+      maxLife: 0.9
+    });
+  }
+}
+
+function spawnFloatingText(x, y, text, color) {
+  floatingTexts.push({
+    x, y, text, color, life: 1.05, maxLife: 1.05
+  });
+}
+
+function getCurrentTitle() {
+  const idx = Math.min(TITLES.length - 1, player.defeatedIds.size);
+  return TITLES[idx];
+}
+
+function buildInventoryBar() {
+  const container = document.getElementById("inv-slots");
+  container.innerHTML = "";
+  NPC_DEFINITIONS.forEach(npc => {
+    const slot = document.createElement("div");
+    slot.className = "inv-slot" + (player.relics.has(npc.relicName) ? " collected" : "");
+    slot.id = "slot-" + npc.id;
+    slot.innerHTML = `
+      <img src="${RELIC_ICONS[npc.relicIcon]}" alt="${npc.relicName}">
+      <div class="slot-tip">${player.relics.has(npc.relicName) ? "【已獲得】" + npc.relicName : "【未獲得】" + npc.relicName}</div>
+    `;
+    container.appendChild(slot);
+  });
+}
+
+function buildQuestGuide() {
+  const guide = document.getElementById("quest-guide");
+  if (!guide) return;
+  const zoneLabel = { south: "南區", mid: "中區", north: "北區" };
+  guide.innerHTML = "";
+  NPC_DEFINITIONS.forEach(npc => {
+    const done = player.defeatedIds.has(npc.id);
+    const chip = document.createElement("span");
+    chip.className = "quest-chip" + (done ? " done" : "");
+    chip.textContent = (done ? "✓ " : "") + zoneLabel[npc.zone] + "・" + npc.shortName;
+    guide.appendChild(chip);
+  });
+}
+
+function updateHUD(justCollectedNpcId) {
+  document.getElementById("hud-title").textContent = "稱號：" + getCurrentTitle();
+  document.getElementById("hud-progress").textContent = "考驗 " + player.defeatedIds.size + " / " + NPC_DEFINITIONS.length;
+  const pct = Math.max(0, Math.round((player.hp / player.maxHp) * 100));
+  document.getElementById("hp-bar-fill").style.width = pct + "%";
+  document.getElementById("hp-text").textContent = player.hp + "/" + player.maxHp;
+  document.getElementById("hud-exp").textContent = player.exp;
+  document.getElementById("hud-coins").textContent = player.coins;
+  document.getElementById("hud-time").textContent = formatTime(playElapsedSec);
+  document.getElementById("inv-count").textContent = player.relics.size + " / " + NPC_DEFINITIONS.length;
+
+  buildInventoryBar();
+  buildQuestGuide();
+  if (justCollectedNpcId) {
+    const el = document.getElementById("slot-" + justCollectedNpcId);
+    if (el) el.classList.add("just-got");
+  }
+}
+
+function showZoneBanner(zoneKey) {
+  if (currentZone === zoneKey) return;
+  currentZone = zoneKey;
+  const names = {
+    south: "【南區・朱雀大街與西市】",
+    mid: "【中區・國子監與大雁塔廣場】",
+    north: "【北區・大明宮含元殿】"
+  };
+  const el = document.getElementById("zone-banner");
+  el.textContent = names[zoneKey] || "";
+  el.classList.add("show");
+  zoneBannerTimer = 2.6;
+}
+
+function setOverlay(id) {
+  ["intro-overlay", "dialogue-overlay", "battle-overlay", "reward-overlay", "ending-overlay"].forEach(oid => {
+    const el = document.getElementById(oid);
+    if (oid === id) el.classList.add("active");
+    else el.classList.remove("active");
+  });
+}
+
+/* ============================================================================
+ * 碰撞偵測（地圖方塊 + 邊界 + NPC）
+ * ============================================================================ */
+function isSolidAt(pxX, pxY) {
+  const halfW = player.w / 2;
+  const halfH = player.h / 2;
+  const corners = [
+    [pxX - halfW, pxY - halfH],
+    [pxX + halfW, pxY - halfH],
+    [pxX - halfW, pxY + halfH],
+    [pxX + halfW, pxY + halfH]
+  ];
+  for (const [cx, cy] of corners) {
+    if (cx < TILE || cy < TILE || cx > WORLD_W - TILE || cy > WORLD_H - TILE) return true;
+    const col = Math.floor(cx / TILE);
+    const row = Math.floor(cy / TILE);
+    if (row < 0 || row >= MAP_ROWS || col < 0 || col >= MAP_COLS) return true;
+    if (solidGrid[row][col] === 1) return true;
+  }
+  // NPC 碰撞圈
+  for (const npc of NPC_DEFINITIONS) {
+    const dx = pxX - npc.x;
+    const dy = pxY - npc.y;
+    const minDist = npc.isBoss ? 26 : 19;
+    if (dx * dx + dy * dy < minDist * minDist) return true;
+  }
+  return false;
+}
+
+function getNearestNpc() {
+  let nearest = null;
+  let bestDist = 56;
+  for (const npc of NPC_DEFINITIONS) {
+    const dx = player.x - npc.x;
+    const dy = player.y - npc.y;
+    const d = Math.hypot(dx, dy);
+    const limit = npc.isBoss ? 68 : 54;
+    if (d < limit && d < bestDist + 16) {
+      bestDist = d;
+      nearest = npc;
+    }
+  }
+  return nearest;
+}
+
+/* ============================================================================
+ * 對話系統
+ * ============================================================================ */
+function openDialogue(npc, lines, choices, onComplete) {
+  setGameState("DIALOGUE");
+  dlg.npc = npc;
+  dlg.lines = lines;
+  dlg.lineIdx = 0;
+  dlg.shownChars = 0;
+  dlg.charTimer = 0;
+  dlg.choices = choices || [];
+  dlg.selectedChoice = 0;
+  dlg.onComplete = onComplete;
+
+  const bank = getQuestionsForNpc(npc.id);
+  document.getElementById("dlg-portrait").src = getNpcSprite(npc, 0).toDataURL();
+  document.getElementById("dlg-name").textContent = npc.name;
+  document.getElementById("dlg-theme").textContent = "【歷史考驗主題：" + bank.theme + "】";
+  document.getElementById("dlg-text").textContent = "";
+  document.getElementById("dlg-choices").classList.remove("active");
+  document.getElementById("dlg-footer").style.display = "block";
+  setOverlay("dialogue-overlay");
+  SoundFX.playBeep(720);
+}
+
+function renderDialogueChoices() {
+  const wrap = document.getElementById("dlg-choices");
+  wrap.innerHTML = "";
+  dlg.choices.forEach((ch, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "dlg-choice-btn" + (idx === dlg.selectedChoice ? " selected" : "");
+    btn.innerHTML = `<span class="choice-arrow">▶</span><span>${ch.label}</span>`;
+    btn.onmouseenter = () => {
+      dlg.selectedChoice = idx;
+      highlightDlgChoice();
+    };
+    btn.onclick = () => {
+      SoundFX.playSelect();
+      ch.action();
+    };
+    wrap.appendChild(btn);
+  });
+  wrap.classList.add("active");
+  document.getElementById("dlg-footer").style.display = "none";
+}
+
+function highlightDlgChoice() {
+  const btns = document.querySelectorAll(".dlg-choice-btn");
+  btns.forEach((b, i) => b.classList.toggle("selected", i === dlg.selectedChoice));
+}
+
+function advanceDialogue() {
+  const full = dlg.lines[dlg.lineIdx] || "";
+  if (dlg.shownChars < full.length) {
+    dlg.shownChars = full.length;
+    document.getElementById("dlg-text").textContent = full;
+    if (dlg.lineIdx === dlg.lines.length - 1 && dlg.choices.length > 0) {
+      renderDialogueChoices();
+    }
+    return;
+  }
+  if (dlg.choices.length > 0 && dlg.lineIdx === dlg.lines.length - 1) {
+    const ch = dlg.choices[dlg.selectedChoice];
+    if (ch) {
+      SoundFX.playSelect();
+      ch.action();
+    }
+    return;
+  }
+  dlg.lineIdx++;
+  if (dlg.lineIdx < dlg.lines.length) {
+    dlg.shownChars = 0;
+    document.getElementById("dlg-text").textContent = "";
+    SoundFX.playBeep(680);
+  } else {
+    setOverlay(null);
+    if (dlg.onComplete) dlg.onComplete();
+    else setGameState("EXPLORE");
+  }
+}
+
+function interactWithNpc(npc) {
+  const alreadyCleared = player.defeatedIds.has(npc.id);
+  const mentorCount = NPC_DEFINITIONS.filter(n => !n.isBoss && player.defeatedIds.has(n.id)).length;
+
+  if (alreadyCleared) {
+    openDialogue(
+      npc,
+      npc.postLines,
+      [
+        { label: "再複習一次題目（課堂練習模式）", action: () => startBattle(npc, true) },
+        { label: "拱手告辭，繼續探索長安", action: () => { setOverlay(null); setGameState("EXPLORE"); } }
+      ]
+    );
+    return;
+  }
+
+  if (npc.isBoss && mentorCount < 4) {
+    const missing = 4 - mentorCount;
+    openDialogue(
+      npc,
+      [
+        `哈哈哈！本帥麾下十八萬鐵騎已逼近長安！你才收集了 ${mentorCount} / 4 件先賢信物，尚缺 ${missing} 位歷史人物的考驗，竟敢貿然前來？`
+      ],
+      [
+        { label: "先去集齊四件盛唐信物（推薦劇情路線）", action: () => { setOverlay(null); setGameState("EXPLORE"); } },
+        { label: "直接迎戰叛軍首領安祿山！（課堂快速挑戰）", action: () => startBattle(npc, false) }
+      ]
+    );
+    return;
+  }
+
+  openDialogue(npc, npc.introLines, null, () => startBattle(npc, false));
+}
+
+/* ============================================================================
+ * 歷史問答戰鬥系統
+ * ============================================================================ */
+function startBattle(npc, isPractice) {
+  const bank = getQuestionsForNpc(npc.id);
+  setGameState("BATTLE");
+  battle.npc = npc;
+  battle.isPractice = !!isPractice;
+  battle.queue = bank.questions.map((q, idx) => ({ ...q, origIdx: idx }));
+  battle.totalCount = battle.queue.length;
+  battle.clearedCount = 0;
+  battle.selectedOpt = 0;
+  battle.locked = false;
+  battle.slashTimer = 0;
+  battle.enemyHitTimer = 0;
+  battle.playerFlashTimer = 0;
+  battle.playerLunge = 0;
+  battle.enemyLunge = 0;
+  battle.defeatAnimTimer = 0;
+
+  setOverlay("battle-overlay");
+  renderCurrentQuestion();
+  SoundFX.playSelect();
+}
+
+function renderCurrentQuestion() {
+  const bank = getQuestionsForNpc(battle.npc.id);
+  const currentQ = battle.queue[0];
+  battle.selectedOpt = 0;
+  battle.locked = false;
+
+  document.getElementById("battle-theme").textContent =
+    battle.npc.name + " ｜ 主題：" + bank.theme + (battle.isPractice ? "（複習）" : "");
+  document.getElementById("battle-progress").textContent =
+    "已攻克 " + battle.clearedCount + " / " + battle.totalCount + " 題";
+  document.getElementById("quiz-question").textContent = currentQ.q;
+
+  const fb = document.getElementById("quiz-feedback");
+  fb.className = "";
+  fb.style.display = "none";
+
+  const optWrap = document.getElementById("quiz-options");
+  optWrap.innerHTML = "";
+  const letters = ["甲", "乙", "丙", "丁"];
+  currentQ.options.forEach((optText, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "quiz-opt" + (idx === 0 ? " selected" : "");
+    btn.innerHTML = `<span class="opt-arrow">▶</span><span class="opt-key">${letters[idx]}</span><span>${optText}</span>`;
+    btn.onmouseenter = () => {
+      if (battle.locked) return;
+      battle.selectedOpt = idx;
+      updateOptionHighlight();
+    };
+    btn.onclick = () => submitAnswer(idx);
+    optWrap.appendChild(btn);
+  });
+}
+
+function updateOptionHighlight() {
+  const btns = document.querySelectorAll(".quiz-opt");
+  btns.forEach((b, i) => b.classList.toggle("selected", i === battle.selectedOpt));
+}
+
+function submitAnswer(chosenIdx) {
+  if (battle.locked || gameState !== "BATTLE") return;
+  battle.locked = true;
+  const currentQ = battle.queue[0];
+  const isRight = chosenIdx === currentQ.answer;
+  battle.lastWasCorrect = isRight;
+
+  if (!battle.isPractice) {
+    player.totalAnswers++;
+    if (isRight) player.correctAnswers++;
+  }
+
+  const btns = document.querySelectorAll(".quiz-opt");
+  btns.forEach((b, i) => {
+    b.classList.add("locked");
+    if (i === currentQ.answer) b.classList.add("correct");
+    else if (i === chosenIdx && !isRight) b.classList.add("wrong");
+  });
+
+  const panel = document.getElementById("battle-panel");
+  panel.classList.remove("shake-ui");
+  void panel.offsetWidth;
+  panel.classList.add("shake-ui");
+
+  const fb = document.getElementById("quiz-feedback");
+  const fbText = document.getElementById("fb-text");
+  fb.style.display = "flex";
+
+  if (isRight) {
+    SoundFX.playCorrect();
+    battle.slashTimer = 0.42;
+    battle.enemyHitTimer = 0.45;
+    battle.playerLunge = 1.0;
+    triggerShake(0.28, 6);
+    const fxY = isPortraitLayout() ? 200 : 118;
+    spawnParticles(475, fxY, 36, [PAL.gold, "#FFF4B0", PAL.lanternGlow, PAL.xuanPaper], 150);
+    spawnFloatingText(475, fxY - 36, "答對命中！", PAL.gold);
+
+    battle.queue.shift();
+    battle.clearedCount++;
+    fb.className = "show fb-ok";
+    fbText.textContent = "【答對！史實解析】" + currentQ.explanation;
+  } else {
+    SoundFX.playWrong();
+    battle.playerFlashTimer = 0.55;
+    battle.enemyLunge = 1.0;
+    triggerShake(0.32, 7);
+    const fxY = isPortraitLayout() ? 204 : 122;
+    spawnParticles(165, fxY, 22, [PAL.vermilion, PAL.lanternGlow, "#FF9999"], 110);
+    spawnFloatingText(165, fxY - 38, "-20 體力", "#FF4444");
+
+    if (!battle.isPractice) {
+      player.hp = Math.max(0, player.hp - 20);
+      updateHUD();
+    }
+    // 答錯的題目移到本輪隊尾，確保學生必須徹底攻克所有題目方能擊敗對手
+    const missed = battle.queue.shift();
+    battle.queue.push(missed);
+    fb.className = "show fb-bad";
+    fbText.textContent = "【答錯扣血！稍後將再次考驗】" + currentQ.explanation;
+  }
+}
+
+function proceedAfterFeedback() {
+  if (!battle.locked || gameState !== "BATTLE") return;
+
+  // 檢查玩家是否體力耗盡（非練習模式）
+  if (!battle.isPractice && player.hp <= 0) {
+    player.hp = player.maxHp;
+    player.retries++;
+    updateHUD();
+    openDialogue(
+      battle.npc,
+      ["體力不支！你暫且退後調息重整旗鼓。（體力已恢復至 100/100，已收集的盛唐信物不會遺失，隨時可再戰！）"],
+      null,
+      () => { setGameState("EXPLORE"); }
+    );
+    return;
+  }
+
+  // 是否已答對該 NPC 的所有問題
+  if (battle.queue.length === 0) {
+    if (battle.isPractice) {
+      SoundFX.playVictory();
+      setOverlay(null);
+      setGameState("EXPLORE");
+      return;
+    }
+    completeNpcBattle();
+  } else {
+    renderCurrentQuestion();
+  }
+}
+
+function completeNpcBattle() {
+  const npc = battle.npc;
+  SoundFX.playVictory();
+  battle.defeatAnimTimer = 0.9;
+  spawnParticles(475, 118, 55, [PAL.gold, "#FFF6C4", PAL.vermilion, PAL.lanternGlow], 180);
+
+  const prevTitle = getCurrentTitle();
+  player.defeatedIds.add(npc.id);
+  player.relics.add(npc.relicName);
+  player.exp += npc.exp;
+  player.coins += npc.coins;
+  // 擊敗後恢復少許體力獎勵
+  player.hp = Math.min(player.maxHp, player.hp + 20);
+  const newTitle = getCurrentTitle();
+  updateHUD(npc.id);
+
+  setGameState("REWARD");
+  document.getElementById("reward-heading").textContent =
+    (npc.isBoss ? "大捷！擊潰 " : "考驗通過！擊敗 ") + npc.name;
+  document.getElementById("reward-relic-img").src = RELIC_ICONS[npc.relicIcon];
+  document.getElementById("reward-relic-name").textContent = "專屬信物：「" + npc.relicName + "」";
+  document.getElementById("reward-relic-desc").textContent = npc.relicDesc;
+
+  const titleUpgradeText = newTitle !== prevTitle ? `稱號晉升：${newTitle}` : `當前稱號：${newTitle}`;
+  document.getElementById("reward-gains").innerHTML = `
+    <span>經驗值 +${npc.exp}</span>
+    <span>銅錢 +${npc.coins} 文</span>
+    <span>${titleUpgradeText}</span>
+  `;
+  setOverlay("reward-overlay");
+}
+
+function closeRewardModal() {
+  if (gameState !== "REWARD") return;
+  SoundFX.playSelect();
+  if (player.defeatedIds.size >= NPC_DEFINITIONS.length) {
+    showEndingScreen();
+  } else {
+    setOverlay(null);
+    setGameState("EXPLORE");
+  }
+}
+
+function showEndingScreen() {
+  setGameState("ENDING");
+  SoundFX.playGrandVictory();
+  const acc = player.totalAnswers > 0
+    ? Math.round((player.correctAnswers / player.totalAnswers) * 100)
+    : 100;
+  const totalScore = player.exp + player.coins + acc * 10 + player.hp * 5;
+  const finalTitle = acc >= 90 ? "護國狀元・盛唐柱石" : acc >= 75 ? "翰林國士・長安棟樑" : "盛唐英傑・平叛功臣";
+
+  document.getElementById("end-score").textContent = totalScore + " 分";
+  document.getElementById("end-title").textContent = finalTitle;
+  document.getElementById("end-acc").textContent = acc + "%";
+  document.getElementById("end-time").textContent = formatTime(playElapsedSec);
+
+  const relicsEl = document.getElementById("ending-relics");
+  relicsEl.innerHTML = "";
+  NPC_DEFINITIONS.forEach(npc => {
+    const chip = document.createElement("div");
+    chip.className = "ending-relic-chip";
+    chip.innerHTML = `<img src="${RELIC_ICONS[npc.relicIcon]}" alt="${npc.relicName}"><span>${npc.relicName}</span>`;
+    relicsEl.appendChild(chip);
+  });
+
+  setOverlay("ending-overlay");
+}
+
+function resetGame() {
+  SoundFX.unlock();
+  SoundFX.playSelect();
+  player.x = 13 * TILE;
+  player.y = 44.5 * TILE;
+  player.facingLeft = false;
+  player.moving = false;
+  player.hp = player.maxHp;
+  player.exp = 0;
+  player.coins = 0;
+  player.defeatedIds.clear();
+  player.relics.clear();
+  player.totalAnswers = 0;
+  player.correctAnswers = 0;
+  player.retries = 0;
+  playElapsedSec = 0;
+  currentZone = "";
+  particles.length = 0;
+  floatingTexts.length = 0;
+  updateHUD();
+  setOverlay(null);
+  setGameState("EXPLORE");
+  showZoneBanner("south");
+}
+
+/* ============================================================================
+ * 鍵盤、滑鼠與手機觸控事件綁定
+ * ============================================================================ */
+window.addEventListener("pointerdown", () => SoundFX.unlock(), { passive: true });
+window.addEventListener("touchstart", () => {
+  document.body.classList.add("has-touch");
+  SoundFX.unlock();
+}, { passive: true });
+window.addEventListener("blur", () => {
+  Object.keys(keys).forEach(k => { keys[k] = false; });
+  clearVirtualKeys();
+});
+
+window.addEventListener("keydown", e => {
+  SoundFX.unlock();
+  const code = e.code;
+
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code)) {
+    e.preventDefault();
+  }
+
+  keys[code] = true;
+
+  if (code === "KeyM") {
+    const on = SoundFX.toggleSfx();
+    document.getElementById("btn-sfx").textContent = "音效：" + (on ? "開" : "關");
+    return;
+  }
+  if (code === "KeyB") {
+    const on = SoundFX.toggleBgm();
+    document.getElementById("btn-bgm").textContent = "古樂：" + (on ? "開" : "關");
+    return;
+  }
+
+  if (gameState === "INTRO") {
+    if (code === "Space" || code === "Enter") {
+      SoundFX.playSelect();
+      setOverlay(null);
+      setGameState("EXPLORE");
+      showZoneBanner("south");
+    }
+    return;
+  }
+
+  if (gameState === "EXPLORE") {
+    if (code === "Space" || code === "Enter") {
+      const npc = getNearestNpc();
+      if (npc) interactWithNpc(npc);
+    }
+    return;
+  }
+
+  if (gameState === "DIALOGUE") {
+    if (dlg.choices.length > 0 && dlg.lineIdx === dlg.lines.length - 1 && dlg.shownChars >= dlg.lines[dlg.lineIdx].length) {
+      if (code === "ArrowUp" || code === "KeyW") {
+        dlg.selectedChoice = (dlg.selectedChoice + dlg.choices.length - 1) % dlg.choices.length;
+        highlightDlgChoice();
+        SoundFX.playBeep(600);
+        return;
+      }
+      if (code === "ArrowDown" || code === "KeyS") {
+        dlg.selectedChoice = (dlg.selectedChoice + 1) % dlg.choices.length;
+        highlightDlgChoice();
+        SoundFX.playBeep(600);
+        return;
+      }
+    }
+    if (code === "Space" || code === "Enter") {
+      advanceDialogue();
+    }
+    return;
+  }
+
+  if (gameState === "BATTLE") {
+    if (battle.locked) {
+      if (code === "Space" || code === "Enter") {
+        proceedAfterFeedback();
+      }
+      return;
+    }
+    if (code === "Digit1" || code === "Numpad1") { submitAnswer(0); return; }
+    if (code === "Digit2" || code === "Numpad2") { submitAnswer(1); return; }
+    if (code === "Digit3" || code === "Numpad3") { submitAnswer(2); return; }
+    if (code === "Digit4" || code === "Numpad4") { submitAnswer(3); return; }
+
+    if (code === "ArrowLeft" || code === "KeyA") {
+      battle.selectedOpt = battle.selectedOpt % 2 === 1 ? battle.selectedOpt - 1 : battle.selectedOpt + 1;
+      updateOptionHighlight();
+      SoundFX.playBeep(620);
+    } else if (code === "ArrowRight" || code === "KeyD") {
+      battle.selectedOpt = battle.selectedOpt % 2 === 0 ? battle.selectedOpt + 1 : battle.selectedOpt - 1;
+      updateOptionHighlight();
+      SoundFX.playBeep(620);
+    } else if (code === "ArrowUp" || code === "KeyW") {
+      battle.selectedOpt = (battle.selectedOpt + 2) % 4;
+      updateOptionHighlight();
+      SoundFX.playBeep(620);
+    } else if (code === "ArrowDown" || code === "KeyS") {
+      battle.selectedOpt = (battle.selectedOpt + 2) % 4;
+      updateOptionHighlight();
+      SoundFX.playBeep(620);
+    } else if (code === "Space" || code === "Enter") {
+      submitAnswer(battle.selectedOpt);
+    }
+    return;
+  }
+
+  if (gameState === "REWARD") {
+    if (code === "Space" || code === "Enter") closeRewardModal();
+    return;
+  }
+
+  if (gameState === "ENDING") {
+    if (code === "Space" || code === "Enter") resetGame();
+  }
+});
+
+window.addEventListener("keyup", e => {
+  keys[e.code] = false;
+});
+
+document.getElementById("btn-start").onclick = () => {
+  SoundFX.unlock();
+  SoundFX.playSelect();
+  setOverlay(null);
+  setGameState("EXPLORE");
+  showZoneBanner("south");
+};
+document.getElementById("btn-fb-next").onclick = () => proceedAfterFeedback();
+document.getElementById("btn-reward-ok").onclick = () => closeRewardModal();
+document.getElementById("btn-restart").onclick = () => resetGame();
+document.getElementById("btn-sfx").onclick = () => {
+  const on = SoundFX.toggleSfx();
+  document.getElementById("btn-sfx").textContent = "音效：" + (on ? "開" : "關");
+};
+document.getElementById("btn-bgm").onclick = () => {
+  const on = SoundFX.toggleBgm();
+  document.getElementById("btn-bgm").textContent = "古樂：" + (on ? "開" : "關");
+};
+
+// 點擊對話框本體即可推進對話（方便手機操作）
+document.getElementById("dialogue-panel").addEventListener("click", e => {
+  if (gameState !== "DIALOGUE") return;
+  if (e.target.closest(".dlg-choice-btn")) return;
+  advanceDialogue();
+});
+
+// 手機虛擬十字方向鍵綁定（支援按住連續行走及滑動切換方向）
+const dpadGrid = document.getElementById("dpad-grid");
+function setDpadFromPoint(clientX, clientY) {
+  const el = document.elementFromPoint(clientX, clientY);
+  const dir = el && el.dataset ? el.dataset.dir : null;
+  clearVirtualKeys();
+  if (dir && Object.prototype.hasOwnProperty.call(vKeys, dir)) {
+    vKeys[dir] = true;
+    el.classList.add("active");
+    walkTarget = null;
+  }
+}
+
+let dpadPointerId = null;
+dpadGrid.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  SoundFX.unlock();
+  dpadPointerId = e.pointerId;
+  try { dpadGrid.setPointerCapture(e.pointerId); } catch (err) {}
+  setDpadFromPoint(e.clientX, e.clientY);
+});
+dpadGrid.addEventListener("pointermove", e => {
+  if (dpadPointerId !== e.pointerId) return;
+  e.preventDefault();
+  setDpadFromPoint(e.clientX, e.clientY);
+});
+function endDpad(e) {
+  if (dpadPointerId !== null && e.pointerId !== dpadPointerId) return;
+  dpadPointerId = null;
+  clearVirtualKeys();
+}
+dpadGrid.addEventListener("pointerup", endDpad);
+dpadGrid.addEventListener("pointercancel", endDpad);
+
+// 手機大按鈕：對話／互動
+document.getElementById("btn-action").addEventListener("click", () => {
+  SoundFX.unlock();
+  if (gameState !== "EXPLORE") return;
+  const near = getNearestNpc();
+  if (near) {
+    interactWithNpc(near);
+    return;
+  }
+  // 若附近 145px 內有歷史人物，自動走過去並開啟對話
+  let closest = null;
+  let best = 145;
+  for (const npc of NPC_DEFINITIONS) {
+    const d = Math.hypot(player.x - npc.x, player.y - npc.y);
+    if (d < best) { best = d; closest = npc; }
+  }
+  if (closest) {
+    walkTarget = { x: closest.x, y: closest.y + 32, targetNpc: closest };
+    SoundFX.playBeep(620);
+  } else {
+    SoundFX.playBeep(420);
+    spawnFloatingText(Math.round(player.x - camera.x), Math.round(player.y - camera.y - 26), "請走近歷史人物", PAL.gold);
+  }
+});
+
+// 電腦滑鼠／手機直接點擊地圖行走或點擊歷史人物對話
+canvas.addEventListener("pointerdown", e => {
+  SoundFX.unlock();
+  if (gameState !== "EXPLORE") return;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const cx = ((e.clientX - rect.left) / rect.width) * canvas.width;
+  const cy = ((e.clientY - rect.top) / rect.height) * canvas.height;
+  const wx = cx + camera.x;
+  const wy = cy + camera.y;
+
+  // 檢查是否點擊到歷史人物（或其頭頂提示框）
+  for (const npc of NPC_DEFINITIONS) {
+    const dx = wx - npc.x;
+    const dy = wy - (npc.y - 12);
+    const hitR = npc.isBoss ? 48 : 36;
+    if (dx * dx + dy * dy <= hitR * hitR) {
+      const dist = Math.hypot(player.x - npc.x, player.y - npc.y);
+      const talkLimit = npc.isBoss ? 68 : 54;
+      if (dist <= talkLimit) {
+        interactWithNpc(npc);
+      } else {
+        walkTarget = { x: npc.x, y: npc.y + 32, targetNpc: npc };
+        SoundFX.playBeep(640);
+      }
+      return;
+    }
+  }
+
+  // 否則設定地圖點擊行走目標
+  walkTarget = {
+    x: Math.max(TILE * 1.5, Math.min(WORLD_W - TILE * 1.5, wx)),
+    y: Math.max(TILE * 1.5, Math.min(WORLD_H - TILE * 1.5, wy)),
+    targetNpc: null
+  };
+});
+
+/* ============================================================================
+ * 遊戲主更新與渲染迴圈（60fps）
+ * ============================================================================ */
+function update(dt) {
+  timeSec += dt;
+
+  if (gameState !== "INTRO" && gameState !== "ENDING") {
+    playElapsedSec += dt;
+    document.getElementById("hud-time").textContent = formatTime(playElapsedSec);
+  }
+
+  if (zoneBannerTimer > 0) {
+    zoneBannerTimer -= dt;
+    if (zoneBannerTimer <= 0) {
+      document.getElementById("zone-banner").classList.remove("show");
+    }
+  }
+
+  if (shakeTimer > 0) {
+    shakeTimer = Math.max(0, shakeTimer - dt);
+  }
+
+  // 安祿山暗紅色氣場粒子持續生成
+  if (Math.random() < 0.35) {
+    const boss = getNpcById("anlushan");
+    auraParticles.push({
+      x: boss.x + (Math.random() - 0.5) * 34,
+      y: boss.y + 12 - Math.random() * 14,
+      vy: -16 - Math.random() * 18,
+      life: 0.7 + Math.random() * 0.5,
+      color: Math.random() < 0.5 ? PAL.vermilion : PAL.vermilionDark
+    });
+  }
+  for (let i = auraParticles.length - 1; i >= 0; i--) {
+    const p = auraParticles[i];
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) auraParticles.splice(i, 1);
+  }
+
+  // 通用粒子與飄浮文字更新
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 180 * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 26 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+
+  // 結局畫面背景慶祝煙花粒子
+  if (gameState === "ENDING" && Math.random() < 0.09) {
+    spawnParticles(
+      80 + Math.random() * 480,
+      40 + Math.random() * 160,
+      18,
+      [PAL.gold, PAL.lanternGlow, "#FFF4B0", PAL.vermilion],
+      95
+    );
+  }
+
+  // 探索移動控制（鍵盤 + 手機虛擬十字鍵 + 點擊地圖尋路）
+  if (gameState === "EXPLORE") {
+    let mx = 0, my = 0;
+    if (keys["ArrowLeft"] || keys["KeyA"] || vKeys.left) mx -= 1;
+    if (keys["ArrowRight"] || keys["KeyD"] || vKeys.right) mx += 1;
+    if (keys["ArrowUp"] || keys["KeyW"] || vKeys.up) my -= 1;
+    if (keys["ArrowDown"] || keys["KeyS"] || vKeys.down) my += 1;
+
+    if (mx !== 0 || my !== 0) {
+      walkTarget = null;
+    } else if (walkTarget) {
+      if (walkTarget.targetNpc) {
+        const dNpc = Math.hypot(player.x - walkTarget.targetNpc.x, player.y - walkTarget.targetNpc.y);
+        const talkLimit = walkTarget.targetNpc.isBoss ? 64 : 50;
+        if (dNpc <= talkLimit) {
+          const target = walkTarget.targetNpc;
+          walkTarget = null;
+          interactWithNpc(target);
+          return;
+        }
+      }
+      const dx = walkTarget.x - player.x;
+      const dy = walkTarget.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 6) {
+        walkTarget = null;
+      } else {
+        mx = dx / dist;
+        my = dy / dist;
+      }
+    }
+
+    player.moving = mx !== 0 || my !== 0;
+    if (player.moving) {
+      const len = Math.hypot(mx, my);
+      mx /= len;
+      my /= len;
+      if (mx < 0) player.facingLeft = true;
+      else if (mx > 0) player.facingLeft = false;
+
+      const prevX = player.x;
+      const prevY = player.y;
+      const nx = player.x + mx * player.speed * dt;
+      if (!isSolidAt(nx, player.y)) player.x = nx;
+      const ny = player.y + my * player.speed * dt;
+      if (!isSolidAt(player.x, ny)) player.y = ny;
+
+      // 若點擊行走被障礙物完全卡住，則自動取消目標避免原地踏步
+      if (walkTarget && Math.hypot(player.x - prevX, player.y - prevY) < 0.25) {
+        walkTarget = null;
+      }
+
+      player.animTimer += dt * 7.5;
+      stepSoundCooldown -= dt;
+      if (stepSoundCooldown <= 0) {
+        SoundFX.playStep();
+        stepSoundCooldown = 0.23;
+      }
+
+      // 區域切換提示
+      const row = Math.floor(player.y / TILE);
+      if (row >= 32) showZoneBanner("south");
+      else if (row >= 16) showZoneBanner("mid");
+      else showZoneBanner("north");
+    } else {
+      player.animTimer += dt * 2;
+      stepSoundCooldown = 0;
+    }
+
+    // 即時更新手機「對話」按鈕狀態與文字
+    const actBtn = document.getElementById("btn-action");
+    if (actBtn) {
+      const near = getNearestNpc();
+      if (near) {
+        actBtn.classList.add("ready");
+        actBtn.textContent = "對話：" + near.shortName;
+      } else {
+        actBtn.classList.remove("ready");
+        actBtn.textContent = "對話／互動";
+      }
+    }
+  }
+
+  // 對話打字機動畫
+  if (gameState === "DIALOGUE") {
+    const full = dlg.lines[dlg.lineIdx] || "";
+    if (dlg.shownChars < full.length) {
+      dlg.charTimer += dt;
+      if (dlg.charTimer >= 0.025) {
+        dlg.charTimer = 0;
+        dlg.shownChars++;
+        document.getElementById("dlg-text").textContent = full.slice(0, dlg.shownChars);
+        if (dlg.shownChars % 4 === 0) SoundFX.playBeep(760);
+        if (dlg.shownChars >= full.length && dlg.lineIdx === dlg.lines.length - 1 && dlg.choices.length > 0) {
+          renderDialogueChoices();
+        }
+      }
+    }
+  }
+
+  // 戰鬥動畫計時器衰減
+  if (gameState === "BATTLE" || gameState === "REWARD") {
+    if (battle.slashTimer > 0) battle.slashTimer = Math.max(0, battle.slashTimer - dt);
+    if (battle.enemyHitTimer > 0) battle.enemyHitTimer = Math.max(0, battle.enemyHitTimer - dt);
+    if (battle.playerFlashTimer > 0) battle.playerFlashTimer = Math.max(0, battle.playerFlashTimer - dt);
+    if (battle.playerLunge > 0) battle.playerLunge = Math.max(0, battle.playerLunge - dt * 3.8);
+    if (battle.enemyLunge > 0) battle.enemyLunge = Math.max(0, battle.enemyLunge - dt * 3.8);
+    if (battle.defeatAnimTimer > 0) battle.defeatAnimTimer = Math.max(0, battle.defeatAnimTimer - dt);
+  }
+
+  // 攝影機平滑跟隨玩家並限制在地圖範圍內
+  const targetCamX = Math.max(0, Math.min(WORLD_W - canvas.width, player.x - canvas.width / 2));
+  const targetCamY = Math.max(0, Math.min(WORLD_H - canvas.height, player.y - canvas.height / 2));
+  camera.x += (targetCamX - camera.x) * Math.min(1, dt * 10);
+  camera.y += (targetCamY - camera.y) * Math.min(1, dt * 10);
+}
+
+/* ============================================================================
+ * 地圖動態景物與角色繪製
+ * ============================================================================ */
+function drawDynamicOverworld() {
+  const camX = Math.round(camera.x);
+  const camY = Math.round(camera.y);
+
+  ctx.save();
+  ctx.translate(-camX, -camY);
+
+  // 1. 靜態長安地圖
+  ctx.drawImage(staticMapCanvas, 0, 0);
+
+  // 點擊地圖行走目標框（金色像素菱形閃爍指示）
+  if (walkTarget && gameState === "EXPLORE") {
+    const pulse = Math.round(Math.sin(timeSec * 10) * 2);
+    const tx = Math.round(walkTarget.x);
+    const ty = Math.round(walkTarget.y);
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(tx - 8 - pulse, ty - 6 - pulse, 16 + pulse * 2, 12 + pulse * 2);
+    px(ctx, tx - 2, ty - 2, 4, 4, PAL.lanternGlow);
+  }
+
+  // 2. 水池白色反光波紋像素
+  animatedProps.ponds.forEach(p => {
+    for (let i = 0; i < 6; i++) {
+      const rx = p.x + ((i * 19 + Math.floor(timeSec * 12)) % Math.max(12, p.w - 14));
+      const ry = p.y + ((i * 17) % Math.max(12, p.h - 6));
+      const rw = (Math.sin(timeSec * 4 + i) > 0) ? 10 : 6;
+      px(ctx, rx, ry, rw, 2, "#D6F4FF");
+      px(ctx, rx + 2, ry - 1, Math.max(2, rw - 4), 1, "#FFFFFF");
+    }
+  });
+
+  // 3. 翠綠垂柳（枝條微幅擺動）
+  animatedProps.willows.forEach((w, idx) => {
+    const sway = Math.round(Math.sin(timeSec * 2.2 + idx) * 1.5);
+    // 樹影
+    ctx.fillStyle = PAL.archShadow;
+    ctx.fillRect(w.x - 10, w.y + 8, 28, 12);
+    // 樹幹
+    px(ctx, w.x - 4, w.y - 6, 8, 20, PAL.woodDark);
+    px(ctx, w.x - 2, w.y - 6, 3, 18, PAL.wood);
+    // 柳冠與垂條
+    px(ctx, w.x - 16, w.y - 26, 32, 18, PAL.willowDark);
+    px(ctx, w.x - 14, w.y - 28, 28, 14, PAL.willow);
+    px(ctx, w.x - 10, w.y - 26, 18, 6, PAL.willowLight);
+    for (let sx = -12; sx <= 12; sx += 6) {
+      px(ctx, w.x + sx + sway, w.y - 10, 3, 16, PAL.willow);
+      px(ctx, w.x + sx + sway, w.y + 4, 2, 5, PAL.willowLight);
+    }
+  });
+
+  // 4. 紅燈籠與微幅閃爍光暈（#FF5E3A）
+  animatedProps.lanterns.forEach((l, idx) => {
+    const sway = l.small ? 0 : Math.round(Math.sin(timeSec * 2.8 + idx) * 1.5);
+    const pulse = 0.24 + Math.sin(timeSec * 5 + idx) * 0.08;
+    const lx = Math.round(l.x + sway);
+    const ly = Math.round(l.y);
+    ctx.fillStyle = `rgba(255, 94, 58, ${pulse.toFixed(2)})`;
+    ctx.fillRect(lx - 12, ly - 10, 24, 24);
+    if (!l.small) {
+      px(ctx, lx - 1, ly - 8, 2, 5, PAL.ink);
+      px(ctx, lx - 5, ly - 3, 10, 11, PAL.vermilion);
+      px(ctx, lx - 3, ly - 2, 6, 9, PAL.lanternGlow);
+      px(ctx, lx - 4, ly - 4, 8, 2, PAL.gold);
+      px(ctx, lx - 4, ly + 8, 8, 2, PAL.gold);
+      px(ctx, lx - 1, ly + 10, 2, 4, PAL.gold);
+    }
+  });
+
+  // 5. 「酒」「茶」飄動招旗
+  animatedProps.banners.forEach((b, idx) => {
+    const wave = Math.round(Math.sin(timeSec * 3.5 + idx) * 1.5);
+    const bx = Math.round(b.x);
+    const by = Math.round(b.y);
+    px(ctx, bx, by - 20, 3, 36, PAL.woodDark);
+    px(ctx, bx + 2, by - 18, 16, 2, PAL.woodDark);
+    px(ctx, bx + 3 + wave, by - 16, 15, 22, PAL.xuanPaper);
+    px(ctx, bx + 3 + wave, by - 16, 15, 3, b.color);
+    px(ctx, bx + 3 + wave, by + 3, 15, 3, b.color);
+    ctx.fillStyle = PAL.ink;
+    ctx.font = "bold 10px serif";
+    ctx.textAlign = "center";
+    ctx.fillText(b.text, bx + 10 + wave, by - 2);
+  });
+
+  // 6. 大明宮香爐青煙與飄動儀仗旗幟
+  animatedProps.censers.forEach((c, idx) => {
+    const sy = Math.floor((timeSec * 14 + idx * 7) % 16);
+    ctx.fillStyle = "rgba(234, 236, 238, 0.55)";
+    ctx.fillRect(c.x - 2, c.y - 4 - sy, 4, 4);
+    ctx.fillRect(c.x + 1, c.y - 10 - (sy % 12), 3, 3);
+  });
+  animatedProps.flags.forEach((f, idx) => {
+    const wave = Math.round(Math.sin(timeSec * 4.2 + idx) * 2);
+    px(ctx, f.x - 1, f.y - 30, 3, 32, PAL.goldShadow);
+    px(ctx, f.x - 2, f.y - 32, 5, 3, PAL.gold);
+    px(ctx, f.x + 2, f.y - 28, 14, 10, PAL.vermilion);
+    px(ctx, f.x + 14, f.y - 27 + wave, 6, 8, PAL.vermilionDark);
+    px(ctx, f.x + 4, f.y - 25, 8, 4, PAL.gold);
+  });
+
+  // 7. 依 Y 座標排序繪製所有角色（含紅甲侍衛、NPC 與玩家）
+  const entities = [];
+  animatedProps.guards.forEach(gd => {
+    entities.push({
+      y: gd.y,
+      draw: () => {
+        ctx.fillStyle = "rgba(16, 28, 56, 0.35)";
+        ctx.fillRect(Math.round(gd.x - 10), Math.round(gd.y + 8), 20, 6);
+        ctx.drawImage(SPRITES.guard, Math.round(gd.x - 16), Math.round(gd.y - 18));
+      }
+    });
+  });
+
+  const nearestNpc = gameState === "EXPLORE" ? getNearestNpc() : null;
+
+  NPC_DEFINITIONS.forEach(npc => {
+    entities.push({
+      y: npc.y,
+      draw: () => drawNpcEntity(npc, npc === nearestNpc)
+    });
+  });
+
+  entities.push({
+    y: player.y,
+    draw: () => drawPlayerEntity()
+  });
+
+  entities.sort((a, b) => a.y - b.y);
+  entities.forEach(e => e.draw());
+
+  ctx.restore();
+}
+
+function drawNpcEntity(npc, isNear) {
+  const frame = Math.floor(timeSec * 2.2) % 2;
+  const sp = getNpcSprite(npc, frame);
+  const dx = Math.round(npc.x - npc.w / 2);
+  const dy = Math.round(npc.y - npc.h / 2 - 4);
+
+  // 腳底陰影
+  ctx.fillStyle = "rgba(16, 28, 56, 0.38)";
+  ctx.fillRect(Math.round(npc.x - npc.w * 0.34), Math.round(npc.y + npc.h * 0.28), Math.round(npc.w * 0.68), 6);
+
+  // 玄奘法師：背後微弱金色光環特效
+  if (npc.id === "xuanzang") {
+    const pulse = 0.28 + Math.sin(timeSec * 3.5) * 0.1;
+    ctx.fillStyle = `rgba(230, 180, 34, ${pulse.toFixed(2)})`;
+    ctx.fillRect(dx + 4, dy - 2, 24, 22);
+    ctx.fillStyle = `rgba(255, 243, 180, ${(pulse * 0.8).toFixed(2)})`;
+    ctx.fillRect(dx + 8, dy + 1, 16, 16);
+  }
+
+  // 安祿山：背後微弱暗紅色氣場粒子
+  if (npc.id === "anlushan") {
+    auraParticles.forEach(ap => {
+      ctx.fillStyle = ap.color;
+      ctx.fillRect(Math.round(ap.x), Math.round(ap.y), 3, 3);
+    });
+  }
+
+  // 繪製本體 Sprite
+  ctx.drawImage(sp, dx, dy);
+
+  // 楊貴妃：肩繞會飄動的半透明淺白披帛
+  if (npc.id === "yangguifei") {
+    const wave = Math.round(Math.sin(timeSec * 3.6) * 2.5);
+    ctx.fillStyle = "rgba(255, 250, 245, 0.78)";
+    ctx.fillRect(dx + 2 + wave, dy + 13, 5, 11);
+    ctx.fillRect(dx + 25 - wave, dy + 13, 5, 12);
+    ctx.fillRect(dx + 6, dy + 12, 20, 2);
+    ctx.fillRect(dx + 1 + wave, dy + 22, 4, 5);
+    ctx.fillRect(dx + 27 - wave, dy + 23, 4, 5);
+  }
+
+  // 人物頭頂名牌與已通過標記
+  const cleared = player.defeatedIds.has(npc.id);
+  const label = (cleared ? "✓ " : "") + npc.shortName;
+  ctx.font = "bold 9px serif";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 10;
+  const labelY = dy - 12;
+  px(ctx, Math.round(npc.x - tw / 2), labelY, Math.round(tw), 12, cleared ? "#2E5A36" : "rgba(28,28,28,0.82)");
+  ctx.strokeStyle = cleared ? PAL.gold : "#C8A464";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(Math.round(npc.x - tw / 2) + 0.5, labelY + 0.5, Math.round(tw) - 1, 11);
+  ctx.fillStyle = cleared ? "#D5F5D8" : PAL.xuanPaper;
+  ctx.fillText(label, Math.round(npc.x), labelY + 9);
+
+  // 靠近時頭頂浮現純繁體中文對話提示
+  if (isNear) {
+    const bob = Math.round(Math.sin(timeSec * 6) * 2);
+    const prompt = isTouchDevice ? "點此對話" : "按空白鍵對話";
+    const pw = isTouchDevice ? 54 : 74;
+    const pxX = Math.round(npc.x - pw / 2);
+    const pyY = labelY - 19 + bob;
+    px(ctx, pxX - 1, pyY - 1, pw + 2, 16, PAL.ink);
+    px(ctx, pxX, pyY, pw, 14, PAL.xuanPaper);
+    ctx.strokeStyle = PAL.vermilion;
+    ctx.strokeRect(pxX + 0.5, pyY + 0.5, pw - 1, 13);
+    ctx.fillStyle = PAL.vermilionDark;
+    ctx.font = "bold 9px serif";
+    ctx.fillText(prompt, Math.round(npc.x), pyY + 10);
+  }
+}
+
+function drawPlayerEntity() {
+  let sp = SPRITES.playerIdle0;
+  if (player.moving) {
+    sp = (Math.floor(player.animTimer) % 2 === 0) ? SPRITES.playerWalk0 : SPRITES.playerWalk1;
+  } else {
+    sp = (Math.floor(player.animTimer) % 2 === 0) ? SPRITES.playerIdle0 : SPRITES.playerIdle1;
+  }
+
+  const pxX = Math.round(player.x);
+  const pxY = Math.round(player.y);
+
+  // 腳底陰影
+  ctx.fillStyle = "rgba(16, 28, 56, 0.36)";
+  ctx.fillRect(pxX - 10, pxY + 8, 20, 6);
+
+  ctx.save();
+  ctx.translate(pxX, pxY - 4);
+  if (player.facingLeft) ctx.scale(-1, 1);
+  ctx.drawImage(sp, -16, -16);
+  ctx.restore();
+}
+
+/* ============================================================================
+ * 問答戰鬥舞台：2.5× 放大復古盛唐對決舞台（直向手機自動展開全畫布展示）
+ * ============================================================================ */
+function drawBattleStage() {
+  const portrait = isPortraitLayout();
+  const stageH = portrait ? 360 : 186;
+  const floorY = portrait ? 236 : 126;
+  const charBaseY = portrait ? 168 : 80;
+  const npc = battle.npc;
+
+  // 依 NPC 所在區域繪製對應盛唐背景
+  if (npc.zone === "north") {
+    px(ctx, 0, 0, 640, stageH, "#3B1212");
+    px(ctx, 0, floorY, 640, stageH - floorY, PAL.whiteJade);
+    px(ctx, 0, floorY + 14, 640, portrait ? 68 : 34, PAL.vermilion);
+    px(ctx, 0, floorY + 14, 640, 4, PAL.gold);
+    px(ctx, 0, floorY + (portrait ? 78 : 45), 640, 4, PAL.gold);
+    for (let cx = 36; cx < 640; cx += 96) {
+      px(ctx, cx, 12, 22, floorY - 12, PAL.vermilion);
+      px(ctx, cx + 16, 12, 6, floorY - 12, PAL.vermilionDark);
+    }
+    px(ctx, 0, 0, 640, 20, PAL.gold);
+    px(ctx, 0, 20, 640, 6, PAL.goldShadow);
+  } else if (npc.zone === "mid") {
+    px(ctx, 0, 0, 640, stageH, "#233642");
+    px(ctx, 0, floorY - 30, 640, 32, PAL.pondBlue);
+    px(ctx, 0, floorY, 640, stageH - floorY, "#8E8474");
+    const pagTop = portrait ? 54 : 22;
+    px(ctx, 290, pagTop, 60, floorY - pagTop - 26, "#6E5A42");
+    px(ctx, 282, pagTop + 26, 76, 6, PAL.stoneDark);
+    px(ctx, 288, pagTop + 56, 64, 6, PAL.stoneDark);
+    px(ctx, 316, pagTop - 12, 8, 14, PAL.gold);
+  } else {
+    px(ctx, 0, 0, 640, stageH, "#2D211B");
+    px(ctx, 0, floorY, 640, stageH - floorY, PAL.stoneLight);
+    px(ctx, 0, floorY, 640, 4, PAL.stoneDark);
+    for (let lx = 64; lx < 600; lx += 128) {
+      const ly = portrait ? 62 : 30;
+      ctx.fillStyle = "rgba(255, 94, 58, 0.28)";
+      ctx.fillRect(lx - 18, ly - 8, 36, 36);
+      px(ctx, lx - 6, ly, 12, 16, PAL.vermilion);
+      px(ctx, lx - 4, ly - 2, 8, 3, PAL.gold);
+    }
+  }
+
+  // 下方紅木分隔線
+  px(ctx, 0, stageH - 4, 640, 4, PAL.gold);
+
+  // 玩家（左側）
+  const pScale = portrait ? 3.2 : 2.5;
+  const pW = Math.round(32 * pScale);
+  const pH = Math.round(32 * pScale);
+  const pX = Math.round(120 + battle.playerLunge * 54);
+  const pY = Math.round(charBaseY + Math.sin(timeSec * 4) * 2);
+  ctx.fillStyle = "rgba(16, 28, 56, 0.42)";
+  ctx.fillRect(pX + 12, pY + pH - 10, pW - 24, 10);
+
+  const isRedFlash = battle.playerFlashTimer > 0 && Math.floor(battle.playerFlashTimer * 18) % 2 === 0;
+  const pSprite = isRedFlash
+    ? SPRITES.playerRedHit
+    : ((Math.floor(timeSec * 3) % 2 === 0) ? SPRITES.playerIdle0 : SPRITES.playerIdle1);
+  ctx.drawImage(pSprite, pX, pY, pW, pH);
+
+  // 歷史人物／叛軍首領（右側放大，含受擊後退閃白）
+  const eScale = npc.isBoss ? (portrait ? 2.7 : 2.15) : (portrait ? 3.2 : 2.5);
+  const eW = Math.round(npc.w * eScale);
+  const eH = Math.round(npc.h * eScale);
+  const hitRecoil = battle.enemyHitTimer > 0 ? Math.round(Math.sin(battle.enemyHitTimer * 30) * 8) : 0;
+  const eX = Math.round(420 - battle.enemyLunge * 50 + hitRecoil);
+  const eY = Math.round((npc.isBoss ? charBaseY - 22 : charBaseY) + Math.sin(timeSec * 3.2) * 2);
+
+  ctx.fillStyle = "rgba(16, 28, 56, 0.42)";
+  ctx.fillRect(eX + 10, eY + eH - 12, eW - 20, 10);
+
+  // 玄奘金光 / 安祿山暗紅氣場
+  if (npc.id === "xuanzang") {
+    ctx.fillStyle = "rgba(230, 180, 34, 0.35)";
+    ctx.fillRect(eX + 12, eY + 2, eW - 24, eH - 24);
+  } else if (npc.id === "anlushan") {
+    ctx.fillStyle = "rgba(178, 34, 34, 0.34)";
+    ctx.fillRect(eX + 4, eY + 6, eW - 8, eH - 10);
+  }
+
+  // 若為唐太宗，在戰鬥舞台也畫出兩側站崗紅甲侍衛
+  if (npc.id === "lishimin") {
+    const gSize = portrait ? 76 : 60;
+    ctx.drawImage(SPRITES.guard, eX - gSize + 12, eY + 12, gSize, gSize);
+    ctx.drawImage(SPRITES.guard, eX + eW - 12, eY + 12, gSize, gSize);
+  }
+
+  const eSprite = getNpcSprite(npc, Math.floor(timeSec * 2.5) % 2);
+  ctx.drawImage(eSprite, eX, eY, eW, eH);
+
+  // 楊貴妃披帛動態
+  if (npc.id === "yangguifei") {
+    const wave = Math.round(Math.sin(timeSec * 4) * 4);
+    ctx.fillStyle = "rgba(255, 250, 245, 0.78)";
+    ctx.fillRect(eX + 4 + wave, eY + Math.round(eH * 0.42), 12, 26);
+    ctx.fillRect(eX + eW - 16 - wave, eY + Math.round(eH * 0.42), 12, 28);
+  }
+
+  // 擊中閃光
+  if (battle.enemyHitTimer > 0 && Math.floor(battle.enemyHitTimer * 22) % 2 === 0) {
+    ctx.fillStyle = "rgba(255, 245, 200, 0.65)";
+    ctx.fillRect(eX + 10, eY + 8, eW - 20, eH - 14);
+  }
+
+  // 玩家答對時的金色劍氣／筆鋒斬擊特效
+  if (battle.slashTimer > 0) {
+    const prog = 1 - battle.slashTimer / 0.42;
+    const sx = Math.round(210 + prog * 245);
+    const sy = charBaseY + 26;
+    px(ctx, sx, sy, 24, 6, PAL.gold);
+    px(ctx, sx + 10, sy - 10, 16, 26, "#FFF7C0");
+    px(ctx, sx + 18, sy - 18, 8, 42, PAL.lanternGlow);
+  }
+
+  // 對手剩餘題目護盾指示條（舞台上方中央）
+  const remain = battle.queue.length;
+  const pipW = 24;
+  const totalW = battle.totalCount * (pipW + 6);
+  const startX = Math.round(320 - totalW / 2);
+  const barY = portrait ? 38 : 56;
+  px(ctx, startX - 10, barY, totalW + 14, 20, "rgba(28, 28, 28, 0.85)");
+  ctx.strokeStyle = PAL.gold;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(startX - 9.5, barY + 0.5, totalW + 13, 19);
+  for (let i = 0; i < battle.totalCount; i++) {
+    const filled = i < remain;
+    px(ctx, startX + i * (pipW + 6), barY + 5, pipW, 10, filled ? PAL.vermilion : "#3A3A3A");
+    if (filled) px(ctx, startX + i * (pipW + 6) + 2, barY + 6, pipW - 4, 3, PAL.lanternGlow);
+  }
+}
+
+function render() {
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  if (shakeTimer > 0) {
+    const sx = Math.round((Math.random() - 0.5) * 2 * shakeIntensity);
+    const sy = Math.round((Math.random() - 0.5) * 2 * shakeIntensity);
+    ctx.translate(sx, sy);
+  }
+
+  if (gameState === "BATTLE" || gameState === "REWARD") {
+    drawBattleStage();
+  } else {
+    drawDynamicOverworld();
+  }
+
+  // 粒子特效層
+  particles.forEach(p => {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.maxLife));
+    px(ctx, Math.round(p.x), Math.round(p.y), p.size, p.size, p.color);
+  });
+  ctx.globalAlpha = 1;
+
+  // 飄浮戰鬥文字（+EXP / -20 體力）
+  floatingTexts.forEach(ft => {
+    ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
+    ctx.font = "bold 14px serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = PAL.ink;
+    ctx.fillText(ft.text, Math.round(ft.x) + 1, Math.round(ft.y) + 1);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+}
+
+/* ============================================================================
+ * 遊戲啟動初始化
+ * ============================================================================ */
+buildAllSprites();
+buildStaticMap();
+updateHUD();
+
+let lastTs = performance.now();
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - lastTs) / 1000);
+  lastTs = ts;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
